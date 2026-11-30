@@ -379,3 +379,18 @@ Recordatorios expone Todos, Partos, Destetes y Recordatorios; Empadres expone En
 
 
 Animales abre Estadísticas por defecto cuando no se indica otra subsección en la URL. Orden: Estadísticas, Todos, Etapas y Áreas. Los enlaces explícitos a las demás subsecciones se conservan.
+
+
+El lateral de escritorio mantiene Asistente IA en una cabecera fija. Crear nuevo y las secciones se desplazan en un área independiente debajo. La tarjeta usa mayor ancho con menos relleno y separación exterior para priorizar el espacio de navegación.
+
+
+En Recordatorios → Todos se muestra una lista única de partos, destetes y recordatorios pendientes, ordenada por fecha prevista descendente (la más reciente primero), sin grupos colapsados. Las otras pestañas conservan sus filtros por tipo; completados sigue separado.
+
+
+Recordatorios usa una tabla con Fecha prevista, Tipo, Pendiente, Animal y Estado. Los vencidos aparecen primero; orden inicial por fecha ascendente dentro de vencidos y próximos. Las cabeceras permiten ordenar por fecha, tipo, pendiente y animal sin desplazar vencidos detrás de próximos. Pulsar el pendiente abre el modal existente y mantiene los formularios de registro de parto/destete.
+
+
+Los contadores de Recordatorios (Todos, Partos, Destetes y Recordatorios) indican solo pendientes vencidos: fecha anterior al inicio del día local. Hoy, próximos y completados no se cuentan; la tabla conserva todos los pendientes. El mismo conteo se refleja en sus submenús laterales.
+
+
+Las columnas de pendientes son Creado hace, Vencimiento, Tipo y Animal(es). Creado hace usa createdAt del recordatorio; las tareas calculadas sin creación persistida muestran —. Vencimiento conserva fecha y tiempo relativo; las acciones se abren desde Tipo con el título del pendiente debajo. Vencidos siempre primero.

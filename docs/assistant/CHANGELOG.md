@@ -492,3 +492,34 @@ En escritorio el lateral limita su altura al viewport y permite recorrer los sub
 
 
 La columna Creado de Registros muestra tiempo relativo y, debajo, fecha y hora local de creación en pequeño. Conserva el orden por el mismo instante.
+
+
+El lateral calcula su altura disponible desde su posición real hasta el límite del viewport visible, descontando el navbar y márgenes. Se recalcula al desplazar, redimensionar o cambiar el área visible para alcanzar las últimas opciones.
+
+
+## 2026-11-30 — Cabecera fija y lateral amplio
+
+Asistente IA permanece fijo fuera de la región desplazable. Crear nuevo y los submenús usan scroll independiente. Se amplía el lateral a 256/288 px y se reducen relleno, margen del dashboard y separación del contenido.
+
+
+Pulsar de nuevo una sección activa del lateral alterna su submenú abierto/cerrado sin cerrar su contenido. Abrir otra sección expande su submenú y conserva el estado de las demás.
+
+
+## 2026-11-30 — Lista unificada de pendientes
+
+Todos muestra las filas de partos, destetes y recordatorios mezcladas por fecha prevista descendente; se retiran los grupos cerrados de esa vista. Conserva filtros, acciones y completados aparte.
+
+
+## 2026-11-30 — Tabla de pendientes ordenable
+
+Las vistas de Recordatorios sustituyen tarjetas por una tabla con orden por columnas y prioridad de vencidos. Conserva detalle y acciones en modales existentes y desplazamiento horizontal en móvil. Sustituye el orden descendente anterior por vencidos primero.
+
+
+## 2026-11-30 — Contadores solo de vencidos
+
+Los badges de las pestañas y submenús de Recordatorios cuentan solo vencidos. Todos suma vencidos de los tres tipos, sin excluir próximos de la tabla ni contar completados.
+
+
+## 2026-11-30 — Columnas de creación y vencimiento
+
+La tabla separa Creado hace y Vencimiento, con Tipo y Animal(es). Las tareas derivadas sin fecha propia no inventan createdAt. Se conservan orden y acciones de detalle.

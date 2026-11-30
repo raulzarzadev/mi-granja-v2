@@ -188,3 +188,44 @@ it('muestra submenús declarados antes de visitar su sección y abre la opción 
   fireEvent.click(screen.getByRole('button', { name: 'Ventas' }))
   expect(screen.getByText('Panel ventas')).toBeInTheDocument()
 })
+
+it('limita el lateral al espacio disponible debajo del navbar', () => {
+  window.history.replaceState({}, '', '/')
+  const measure = jest
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      return {
+        top: this.classList.contains('tabs-scrollbar-shell') ? 120 : 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }
+    })
+  const { container } = render(
+    <Tabs sidebarOnDesktop tabs={[{ label: 'Granja', content: <p>Vista</p> }]} />,
+  )
+  const shell = container.querySelector('.tabs-scrollbar-shell') as HTMLElement
+  expect(shell.style.getPropertyValue('--sidebar-available-height')).toBe(
+    `${window.innerHeight - 120 - 16}px`,
+  )
+  measure.mockRestore()
+})
+
+it('cierra y vuelve a abrir el submenú al pulsar de nuevo su sección activa', () => {
+  window.history.replaceState({}, '', '/')
+  renderNested()
+  const parent = screen.getByRole('tab', { name: 'Granja' })
+  expect(parent).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(parent)
+  expect(parent).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('button', { name: 'Ventas' })).not.toBeInTheDocument()
+  expect(screen.getByText('Panel resumen')).toBeInTheDocument()
+  fireEvent.click(parent)
+  expect(parent).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: 'Ventas' })).toBeInTheDocument()
+})

@@ -148,5 +148,5 @@ it('muestra tiempo relativo y debajo fecha y hora de creación', () => {
   const exactDate = screen.getByText('11/11/2026 · 14:35')
   const time = exactDate.closest('time')
   expect(time).toHaveAttribute('datetime', new Date(2026, 10, 11, 14, 35).toISOString())
-  expect(time).toHaveTextContent(/hace|en /)
+  expect(time).toHaveTextContent(/Hace|En /)
 })

@@ -10,8 +10,10 @@ import { useAnimalSelection } from './AnimalSelectionContext'
 
 export default function QuickCreateButton({
   placement = 'floating',
+  hideAssistant = false,
 }: {
   placement?: 'floating' | 'sidebar'
+  hideAssistant?: boolean
 }) {
   const router = useRouter()
   const { selectedAnimalIds } = useAnimalSelection()
@@ -125,7 +127,7 @@ export default function QuickCreateButton({
           .quick-create-action, .quick-create-label { animation: none; }
         }
       `}</style>
-      {placement === 'sidebar' && (
+      {placement === 'sidebar' && !hideAssistant && (
         <button
           type="button"
           aria-expanded={assistantOpen}
@@ -268,6 +270,25 @@ export default function QuickCreateButton({
         showTrigger={false}
         formVariant="simple"
       />
+    </>
+  )
+}
+
+/** Acceso fijo al asistente, independiente del menú de creación desplazable. */
+export function SidebarAssistantShortcut() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-2 text-sm font-semibold text-green-800 transition-colors hover:bg-green-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2"
+      >
+        <EmojiIcon emoji="✨" className="h-5 w-5" />
+        Asistente IA
+      </button>
+      <AiAssistant open={open} showTrigger={false} onOpenChange={setOpen} />
     </>
   )
 }

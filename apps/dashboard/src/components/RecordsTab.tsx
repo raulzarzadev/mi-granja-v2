@@ -1,6 +1,6 @@
 'use client'
 
-import { format, formatDistanceToNow } from 'date-fns'
+import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { usePathname, useSearchParams } from 'next/navigation'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -14,6 +14,7 @@ import { useSidebarSubItems } from '@/components/Tabs'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
 import { valuesMatchSearch } from '@/lib/animal-search'
 import { getRecordCategories, isClinicalRecord } from '@/lib/records'
+import { formatShortRelativeTime } from '@/lib/relative-time'
 import {
   AnimalRecord,
   getRecordTypeIcon,
@@ -650,10 +651,7 @@ const RecordsTab: React.FC = () => {
                             className="block"
                           >
                             <span className="block first-letter:uppercase">
-                              {formatDistanceToNow(getRecordCreationDate(record), {
-                                locale: es,
-                                addSuffix: true,
-                              })}
+                              {formatShortRelativeTime(getRecordCreationDate(record))}
                             </span>
                             <span className="mt-0.5 block text-xs text-gray-500">
                               {format(getRecordCreationDate(record), 'dd/MM/yyyy · HH:mm', {

@@ -17,7 +17,7 @@ import RemindersTab from '../RemindersTab'
 import { AnimalSelectionProvider } from './AnimalSelectionContext'
 import AnimalsSection from './Animals/AnimalsSection'
 import { initialAnimalFilters, useAnimalFilters } from './Animals/animals-filters'
-import QuickCreateButton from './QuickCreateButton'
+import QuickCreateButton, { SidebarAssistantShortcut } from './QuickCreateButton'
 
 /**
  * Dashboard principal de la aplicación
@@ -107,7 +107,7 @@ const Dashboard: React.FC = () => {
       >
         <Navbar />
 
-        <main className="mx-auto w-full min-w-0 max-w-7xl px-2 py-2 min-[360px]:px-4 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full min-w-0 max-w-7xl px-2 py-2 sm:px-3 lg:px-4">
           {/* Si no hay granjas, priorizar creacion/seleccion */}
           {farms.length === 0 ? (
             <FarmSection
@@ -123,7 +123,10 @@ const Dashboard: React.FC = () => {
               initialActiveTab={1}
               sidebarOnDesktop
               bottomOnMobile
-              sidebarHeader={currentFarm ? <QuickCreateButton placement="sidebar" /> : undefined}
+              sidebarHeader={currentFarm ? <SidebarAssistantShortcut /> : undefined}
+              sidebarScrollHeader={
+                currentFarm ? <QuickCreateButton placement="sidebar" hideAssistant /> : undefined
+              }
             />
           )}
 

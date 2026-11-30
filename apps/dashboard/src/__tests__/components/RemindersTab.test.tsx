@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import RemindersTab from '@/components/RemindersTab'
 
 const day = (offset: number) => {
@@ -36,6 +36,7 @@ const farmTasks: any[] = []
 jest.mock('@/hooks/useFarmPendingTasks', () => ({ useFarmPendingTasks: () => farmTasks }))
 jest.mock('@/components/FarmTaskRow', () => ({
   __esModule: true,
+  FarmTaskModal: () => null,
   default: ({ task }: { task: { kind: string; animal: { animalNumber: string } } }) => (
     <p>{`${task.kind} ${task.animal.animalNumber}`}</p>
   ),
@@ -43,23 +44,19 @@ jest.mock('@/components/FarmTaskRow', () => ({
 jest.mock('@/components/HealthRemindersCard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ReminderRow', () => ({
   __esModule: true,
+  REMINDER_TYPE_ICONS: {},
+  ReminderDetailModal: () => null,
   default: ({ reminder }: { reminder: { title: string } }) => <p>{reminder.title}</p>,
 }))
 
-const groupOf = (title: string) =>
-  screen.getByText(title, { selector: 'summary span' }).closest('details') as HTMLDetailsElement
-
-it('agrupa en colapsables: partos, destetes y recordatorios; completados aparte', () => {
+it('muestra una tabla con vencidos primero y completados aparte', () => {
   render(<RemindersTab />)
-  const recordatorios = groupOf('Recordatorios')
-  expect(recordatorios.open).toBe(false)
-  expect(recordatorios).toHaveTextContent('Pesaje lote')
-  expect(recordatorios).toHaveTextContent('Vacuna triple')
-  expect(recordatorios).toHaveTextContent('Revisión')
-  expect(recordatorios).toHaveTextContent('1 vencido')
-  // Grupos cerrados por defecto
-  expect(groupOf('Partos').open).toBe(false)
-  expect(groupOf('Destetes')).toHaveTextContent('Nada pendiente.')
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+  expect(
+    rows.map(
+      (row) => within(row).getByRole('button').querySelector('span:last-child')?.textContent,
+    ),
+  ).toEqual(['Pesaje lote', 'Vacuna triple', 'Revisión'])
   expect(screen.queryByText('Desparasitar')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Completados \(1\)/ }))
   expect(screen.getByText('Desparasitar')).toBeInTheDocument()
@@ -72,39 +69,81 @@ it('filtra con el buscador', () => {
   expect(screen.queryByText('Revisión')).not.toBeInTheDocument()
 })
 
-it('pone partos y destetes pendientes en su propio grupo', () => {
+it('intercala partos, destetes y recordatorios por su fecha', () => {
   farmTasks.push(
-    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, daysUntil: -3 },
-    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, daysUntil: 4 },
+    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, dueDate: day(-3), daysUntil: -3 },
+    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, dueDate: day(4), daysUntil: 4 },
   )
   render(<RemindersTab />)
-  expect(groupOf('Partos')).toHaveTextContent('parto 02-R')
-  expect(groupOf('Partos')).toHaveTextContent('1 vencido')
-  expect(groupOf('Destetes')).toHaveTextContent('destete 05-C')
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+  expect(
+    rows.map(
+      (row) => within(row).getByRole('button').querySelector('span:last-child')?.textContent,
+    ),
+  ).toEqual(['Parto · 02-R', 'Pesaje lote', 'Vacuna triple', 'Destete · 05-C', 'Revisión'])
   farmTasks.length = 0
 })
 
 it('permite navegar a Partos y Destetes mediante sus pestañas', () => {
   farmTasks.push(
-    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, daysUntil: -3 },
-    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, daysUntil: 4 },
+    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, dueDate: day(-3), daysUntil: -3 },
+    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, dueDate: day(4), daysUntil: 4 },
   )
   render(<RemindersTab />)
   fireEvent.click(screen.getByRole('tab', { name: /Partos/ }))
-  expect(screen.getByText('parto 02-R')).toBeInTheDocument()
-  expect(screen.queryByText('destete 05-C')).not.toBeInTheDocument()
+  expect(screen.getByText('Parto · 02-R')).toBeInTheDocument()
+  expect(screen.queryByText('Destete · 05-C')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: /Destetes/ }))
-  expect(screen.getByText('destete 05-C')).toBeInTheDocument()
-  expect(screen.queryByText('parto 02-R')).not.toBeInTheDocument()
+  expect(screen.getByText('Destete · 05-C')).toBeInTheDocument()
+  expect(screen.queryByText('Parto · 02-R')).not.toBeInTheDocument()
   farmTasks.length = 0
 })
 
-it('muestra en Todos la suma de partos, destetes y recordatorios pendientes', () => {
+it('cuenta solo vencidos en las pestañas y conserva próximos en la tabla', () => {
   farmTasks.push(
-    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, daysUntil: -3 },
-    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, daysUntil: 4 },
+    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, dueDate: day(-3), daysUntil: -3 },
+    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, dueDate: day(4), daysUntil: 4 },
   )
   render(<RemindersTab />)
-  expect(screen.getByRole('tab', { name: /Todos/ })).toHaveTextContent('5')
+  expect(screen.getByRole('tab', { name: /Todos/ })).toHaveTextContent('2')
+  expect(screen.getByRole('tab', { name: /Partos/ })).toHaveTextContent('1')
+  expect(screen.getByRole('tab', { name: /Destetes/ })).toHaveTextContent(/^Destetes$/)
+  expect(screen.getByRole('tab', { name: /Recordatorios/ })).toHaveTextContent('1')
+  expect(screen.getByRole('table')).toHaveTextContent('Revisión')
+  expect(screen.getByRole('table')).toHaveTextContent('Destete · 05-C')
+  farmTasks.length = 0
+})
+
+it('ordena por fecha al pulsar la cabecera conservando vencidos primero', () => {
+  render(<RemindersTab />)
+  const header = screen.getByRole('columnheader', { name: /Vencimiento/ })
+  expect(header).toHaveAttribute('aria-sort', 'ascending')
+  fireEvent.click(screen.getByRole('button', { name: /Vencimiento/ }))
+  expect(header).toHaveAttribute('aria-sort', 'descending')
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+  expect(
+    rows.map(
+      (row) => within(row).getByRole('button').querySelector('span:last-child')?.textContent,
+    ),
+  ).toEqual(['Pesaje lote', 'Revisión', 'Vacuna triple'])
+})
+
+it('muestra las cuatro columnas solicitadas y creación desconocida para tareas calculadas', () => {
+  farmTasks.push({
+    id: 'p1',
+    kind: 'parto',
+    animal: { animalNumber: '02-R' },
+    dueDate: day(-3),
+    daysUntil: -3,
+  })
+  render(<RemindersTab />)
+  expect(
+    screen
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent?.replace(/[↑↓↕]/g, '').trim()),
+  ).toEqual(['Creado hace', 'Vencimiento', 'Tipo', 'Animal(es)'])
+  expect(
+    screen.getAllByTitle('Pendiente calculado sin fecha de creación propia').length,
+  ).toBeGreaterThan(0)
   farmTasks.length = 0
 })

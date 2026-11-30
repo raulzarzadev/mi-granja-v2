@@ -71,6 +71,7 @@ type TabsProps = {
   /** Fija las pestañas principales al borde inferior en móvil. */
   bottomOnMobile?: boolean
   sidebarHeader?: ReactNode
+  sidebarScrollHeader?: ReactNode
 }
 
 /** Genera un slug a partir del label del tab, quitando emojis */
@@ -131,6 +132,7 @@ const Tabs: React.FC<TabsProps> = ({
   sidebarOnDesktop = false,
   bottomOnMobile = false,
   sidebarHeader,
+  sidebarScrollHeader,
 }) => {
   // Clases que solo aplican cuando el tab se muestra como menú lateral en escritorio
   const sb = (classes: string) => (sidebarOnDesktop ? classes : '')
@@ -148,7 +150,9 @@ const Tabs: React.FC<TabsProps> = ({
   }, [paramKey, slugs, initialActiveTab])
 
   const [activeTab, setActiveTab] = useState(resolveTab)
+  const [collapsedMenus, setCollapsedMenus] = useState<Set<string>>(() => new Set())
   const tabListRef = useRef<HTMLDivElement>(null)
+  const sidebarShellRef = useRef<HTMLDivElement>(null)
   const sectionRefs = useRef<Array<HTMLElement | null>>([])
   const initialSectionScrollRef = useRef(false)
   const [scrollbar, setScrollbar] = useState({
@@ -156,6 +160,46 @@ const Tabs: React.FC<TabsProps> = ({
     thumbWidth: 0,
     thumbOffset: 0,
   })
+
+  // El espacio útil empieza en la posición real del lateral, debajo del navbar.
+  useEffect(() => {
+    if (!sidebarOnDesktop) return
+    const shell = sidebarShellRef.current
+    if (!shell) return
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      const viewport = window.visualViewport
+      const top = viewport?.offsetTop ?? 0
+      const bottom = top + (viewport?.height ?? window.innerHeight)
+      const available = Math.max(
+        44,
+        bottom - Math.max(top + 16, shell.getBoundingClientRect().top) - 16,
+      )
+      const value = `${Math.floor(available)}px`
+      if (shell.style.getPropertyValue('--sidebar-available-height') !== value) {
+        shell.style.setProperty('--sidebar-available-height', value)
+      }
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    measure()
+    window.addEventListener('resize', schedule)
+    document.addEventListener('scroll', schedule, true)
+    window.visualViewport?.addEventListener('resize', schedule)
+    window.visualViewport?.addEventListener('scroll', schedule)
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null
+    if (shell.parentElement) observer?.observe(shell.parentElement)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+      window.removeEventListener('resize', schedule)
+      document.removeEventListener('scroll', schedule, true)
+      window.visualViewport?.removeEventListener('resize', schedule)
+      window.visualViewport?.removeEventListener('scroll', schedule)
+    }
+  }, [sidebarOnDesktop])
 
   const updateScrollbar = useCallback(() => {
     const tabList = tabListRef.current
@@ -416,7 +460,7 @@ const Tabs: React.FC<TabsProps> = ({
             } as React.CSSProperties)
           : undefined
       }
-      className={`w-full min-w-0 max-w-full overflow-x-clip ${sb('@[768px]/dashboard:flex @[768px]/dashboard:items-start @[768px]/dashboard:gap-4 @[1024px]/dashboard:gap-6 @[768px]/dashboard:overflow-x-visible')}`}
+      className={`w-full min-w-0 max-w-full overflow-x-clip ${sb('@[768px]/dashboard:flex @[768px]/dashboard:items-start @[768px]/dashboard:gap-2 @[1024px]/dashboard:gap-3 @[768px]/dashboard:overflow-x-visible')}`}
     >
       <style>{`
         /* Pantallas muy angostas: barra inferior solo con iconos (texto queda para lectores) */
@@ -519,149 +563,173 @@ const Tabs: React.FC<TabsProps> = ({
         <div className="mb-2 flex justify-end @[768px]/dashboard:hidden">{trailingAction}</div>
       )}
       <div
+        ref={sidebarShellRef}
         className={`tabs-scrollbar-shell max-w-full overflow-x-hidden ${
           scrollSpy ? 'sticky top-0 z-20 bg-white/95 backdrop-blur' : ''
-        } ${sb('@[768px]/dashboard:sticky @[768px]/dashboard:top-4 @[768px]/dashboard:w-48 @[1024px]/dashboard:w-56 @[768px]/dashboard:shrink-0 @[768px]/dashboard:min-h-0 @[768px]/dashboard:max-h-[calc(100dvh-2rem)] @[768px]/dashboard:overflow-x-hidden @[768px]/dashboard:overflow-y-auto @[768px]/dashboard:overscroll-y-contain @[768px]/dashboard:[scrollbar-width:thin] @[768px]/dashboard:rounded-2xl @[768px]/dashboard:border @[768px]/dashboard:border-gray-200 @[768px]/dashboard:bg-white @[768px]/dashboard:p-2 @[768px]/dashboard:shadow-sm')}`}
+        } ${sb('@[768px]/dashboard:sticky @[768px]/dashboard:top-4 @[768px]/dashboard:w-64 @[1024px]/dashboard:w-72 @[768px]/dashboard:shrink-0 @[768px]/dashboard:min-h-0 @[768px]/dashboard:max-h-[var(--sidebar-available-height,calc(100dvh-2rem))] @[768px]/dashboard:overflow-x-hidden @[768px]/dashboard:flex @[768px]/dashboard:flex-col @[768px]/dashboard:overflow-y-hidden @[768px]/dashboard:rounded-2xl @[768px]/dashboard:border @[768px]/dashboard:border-gray-200 @[768px]/dashboard:bg-white @[768px]/dashboard:p-1 @[768px]/dashboard:shadow-sm')}`}
       >
         {sidebarHeader && (
-          <div className="mb-2 hidden @[768px]/dashboard:block">{sidebarHeader}</div>
+          <div className="mb-2 hidden shrink-0 @[768px]/dashboard:block">{sidebarHeader}</div>
         )}
         <div
-          ref={tabListRef}
-          role="tablist"
-          aria-label="Secciones"
-          className={`flex gap-2 overflow-x-auto pb-1 pt-1 ${sidebarOnDesktop ? '@[768px]/dashboard:flex-col @[768px]/dashboard:gap-1 @[768px]/dashboard:overflow-visible @[768px]/dashboard:p-0' : '@[768px]/dashboard:gap-1.5 @[768px]/dashboard:py-0.5'} ${
-            hideScrollbar
-              ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-              : 'tabs-scrollbar'
-          } tabs-scrollbar-native-hidden`}
-          onKeyDown={handleKey}
+          className={
+            sidebarOnDesktop
+              ? 'contents @[768px]/dashboard:block @[768px]/dashboard:flex-1 @[768px]/dashboard:min-h-0 @[768px]/dashboard:overflow-y-auto @[768px]/dashboard:overscroll-y-contain @[768px]/dashboard:[scrollbar-width:thin]'
+              : 'contents'
+          }
         >
-          {tabs.map((tab, index) => {
-            if (tab.hideInNavigation) return null
-            const isActive = index === activeTab
-            const menu =
-              (isActive ? subTabs : null) ??
-              cachedSubTabs[index] ??
-              (tab.sidebarItems ? ({ ...tab.sidebarItems, badges: [] } as SubTabsInfo) : null)
-            const showSubTabs = sidebarOnDesktop && menu && menu.slugs.length > 1
-            return (
-              <React.Fragment key={slugs[index]}>
-                <button
-                  role="tab"
-                  data-hide-on-mobile={(bottomOnMobile && tab.hideOnMobile) || undefined}
-                  data-compact-on-mobile={(bottomOnMobile && tab.compactOnMobile) || undefined}
-                  style={
-                    bottomOnMobile
-                      ? ({
-                          '--mobile-order': tab.mobileOrder ?? index * 10,
-                        } as React.CSSProperties)
-                      : undefined
-                  }
-                  aria-selected={isActive}
-                  aria-controls={`tab-panel-${slugs[index]}`}
-                  id={`tab-${slugs[index]}`}
-                  onClick={() => changeActiveTab(index, scrollSpy)}
-                  className={`group relative flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium outline-none transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-green-600 text-white border-green-600 shadow-sm'
-                      : `bg-white/70 text-gray-600 border-gray-200 hover:bg-gray-100 hover:border-gray-300 hover:shadow-sm ${sb('@[768px]/dashboard:border-transparent @[768px]/dashboard:bg-transparent @[768px]/dashboard:hover:shadow-none')}`
-                  } ${sidebarOnDesktop ? '@[768px]/dashboard:w-full @[768px]/dashboard:rounded-xl @[768px]/dashboard:justify-between' : '@[768px]/dashboard:min-h-8 @[768px]/dashboard:gap-1.5 @[768px]/dashboard:px-3 @[768px]/dashboard:py-1 @[768px]/dashboard:text-xs'} focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-1`}
-                >
-                  <IconLabel
-                    label={tab.label}
-                    className={`whitespace-nowrap select-none leading-none ${bottomOnMobile ? 'bottom-tab-label' : ''}`}
-                    iconClassName={sidebarOnDesktop ? 'h-[18px] w-[18px]' : 'h-4 w-4'}
-                  />
-                  {typeof tab.badgeCount === 'number' && tab.badgeCount > 0 && (
-                    <span
-                      className={`${bottomOnMobile ? 'bottom-tab-badge' : ''} inline-flex items-center justify-center rounded-full px-2 h-5 min-w-5 text-[10px] font-semibold tracking-wide leading-none transition-colors ${
-                        isActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-gray-200 text-gray-700 group-hover:bg-gray-300'
-                      }`}
-                    >
-                      {tab.badgeCount}
-                    </span>
-                  )}
-                  {isActive && (
-                    <span
-                      className={`${bottomOnMobile ? 'bottom-tab-ring' : ''} absolute inset-0 rounded-full ring-2 ring-green-500/40 pointer-events-none ${sb('@[768px]/dashboard:hidden')}`}
+          {sidebarScrollHeader && (
+            <div className="mb-2 hidden @[768px]/dashboard:block">{sidebarScrollHeader}</div>
+          )}
+          <div
+            ref={tabListRef}
+            role="tablist"
+            aria-label="Secciones"
+            className={`flex gap-2 overflow-x-auto pb-1 pt-1 ${sidebarOnDesktop ? '@[768px]/dashboard:flex-col @[768px]/dashboard:gap-0.5 @[768px]/dashboard:overflow-visible @[768px]/dashboard:p-0' : '@[768px]/dashboard:gap-1.5 @[768px]/dashboard:py-0.5'} ${
+              hideScrollbar
+                ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+                : 'tabs-scrollbar'
+            } tabs-scrollbar-native-hidden`}
+            onKeyDown={handleKey}
+          >
+            {tabs.map((tab, index) => {
+              if (tab.hideInNavigation) return null
+              const isActive = index === activeTab
+              const menu =
+                (isActive ? subTabs : null) ??
+                cachedSubTabs[index] ??
+                (tab.sidebarItems ? ({ ...tab.sidebarItems, badges: [] } as SubTabsInfo) : null)
+              const hasSubTabs = sidebarOnDesktop && menu && menu.slugs.length > 1
+              const showSubTabs = hasSubTabs && !collapsedMenus.has(slugs[index])
+              return (
+                <React.Fragment key={slugs[index]}>
+                  <button
+                    role="tab"
+                    data-hide-on-mobile={(bottomOnMobile && tab.hideOnMobile) || undefined}
+                    data-compact-on-mobile={(bottomOnMobile && tab.compactOnMobile) || undefined}
+                    style={
+                      bottomOnMobile
+                        ? ({
+                            '--mobile-order': tab.mobileOrder ?? index * 10,
+                          } as React.CSSProperties)
+                        : undefined
+                    }
+                    aria-selected={isActive}
+                    aria-controls={`tab-panel-${slugs[index]}`}
+                    id={`tab-${slugs[index]}`}
+                    aria-expanded={hasSubTabs ? showSubTabs : undefined}
+                    onClick={() => {
+                      if (hasSubTabs) {
+                        setCollapsedMenus((previous) => {
+                          const next = new Set(previous)
+                          if (isActive && !next.has(slugs[index])) next.add(slugs[index])
+                          else next.delete(slugs[index])
+                          return next
+                        })
+                      }
+                      changeActiveTab(index, scrollSpy)
+                    }}
+                    className={`group relative flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium outline-none transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-green-600 text-white border-green-600 shadow-sm'
+                        : `bg-white/70 text-gray-600 border-gray-200 hover:bg-gray-100 hover:border-gray-300 hover:shadow-sm ${sb('@[768px]/dashboard:border-transparent @[768px]/dashboard:bg-transparent @[768px]/dashboard:hover:shadow-none')}`
+                    } ${sidebarOnDesktop ? '@[768px]/dashboard:w-full @[768px]/dashboard:rounded-xl @[768px]/dashboard:justify-between @[768px]/dashboard:px-3 @[768px]/dashboard:py-0' : '@[768px]/dashboard:min-h-8 @[768px]/dashboard:gap-1.5 @[768px]/dashboard:px-3 @[768px]/dashboard:py-1 @[768px]/dashboard:text-xs'} focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-1`}
+                  >
+                    <IconLabel
+                      label={tab.label}
+                      className={`whitespace-nowrap select-none leading-none ${bottomOnMobile ? 'bottom-tab-label' : ''}`}
+                      iconClassName={sidebarOnDesktop ? 'h-[18px] w-[18px]' : 'h-4 w-4'}
                     />
+                    {typeof tab.badgeCount === 'number' && tab.badgeCount > 0 && (
+                      <span
+                        className={`${bottomOnMobile ? 'bottom-tab-badge' : ''} inline-flex items-center justify-center rounded-full px-2 h-5 min-w-5 text-[10px] font-semibold tracking-wide leading-none transition-colors ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-gray-200 text-gray-700 group-hover:bg-gray-300'
+                        }`}
+                      >
+                        {tab.badgeCount}
+                      </span>
+                    )}
+                    {isActive && (
+                      <span
+                        className={`${bottomOnMobile ? 'bottom-tab-ring' : ''} absolute inset-0 rounded-full ring-2 ring-green-500/40 pointer-events-none ${sb('@[768px]/dashboard:hidden')}`}
+                      />
+                    )}
+                  </button>
+                  {showSubTabs && (
+                    <div className="hidden @[768px]/dashboard:flex flex-col gap-0 border-l-2 border-green-100 ml-3 pl-1 my-0.5">
+                      {menu.labels.map((label, subIndex) => {
+                        const isSubActive =
+                          isActive && subIndex === (menu.activeIndex ?? activeSubTab)
+                        const badge = menu.badges[subIndex]
+                        return (
+                          <button
+                            key={menu.slugs[subIndex]}
+                            type="button"
+                            aria-current={isSubActive ? 'page' : undefined}
+                            onClick={() => {
+                              if (isActive && menu.onSelect) menu.onSelect(subIndex)
+                              else {
+                                if (menu.paramKey) setParam(menu.paramKey, menu.slugs[subIndex])
+                                else setPendingSubSelection({ parent: index, index: subIndex })
+                                changeActiveTab(index)
+                              }
+                            }}
+                            className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-2 py-0 text-left text-sm transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
+                              isSubActive
+                                ? 'bg-green-100 font-semibold text-green-950 ring-1 ring-inset ring-green-500'
+                                : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                            }`}
+                          >
+                            <IconLabel label={label} className="truncate" />
+                            {typeof badge === 'number' && badge > 0 && (
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gray-200 px-1.5 text-[10px] font-semibold text-gray-700">
+                                {badge}
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
                   )}
-                </button>
-                {showSubTabs && (
-                  <div className="hidden @[768px]/dashboard:flex flex-col gap-0.5 border-l-2 border-green-100 ml-5 pl-2 my-1">
-                    {menu.labels.map((label, subIndex) => {
-                      const isSubActive =
-                        isActive && subIndex === (menu.activeIndex ?? activeSubTab)
-                      const badge = menu.badges[subIndex]
-                      return (
-                        <button
-                          key={menu.slugs[subIndex]}
-                          type="button"
-                          aria-current={isSubActive ? 'page' : undefined}
-                          onClick={() => {
-                            if (isActive && menu.onSelect) menu.onSelect(subIndex)
-                            else {
-                              if (menu.paramKey) setParam(menu.paramKey, menu.slugs[subIndex])
-                              else setPendingSubSelection({ parent: index, index: subIndex })
-                              changeActiveTab(index)
-                            }
-                          }}
-                          className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
-                            isSubActive
-                              ? 'bg-green-100 font-semibold text-green-950 ring-1 ring-inset ring-green-500'
-                              : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                          }`}
-                        >
-                          <IconLabel label={label} className="truncate" />
-                          {typeof badge === 'number' && badge > 0 && (
-                            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gray-200 px-1.5 text-[10px] font-semibold text-gray-700">
-                              {badge}
-                            </span>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </React.Fragment>
-            )
-          })}
-          {trailingAction && (
+                </React.Fragment>
+              )
+            })}
+            {trailingAction && (
+              <div
+                className={`${bottomOnMobile ? 'hidden @[768px]/dashboard:flex' : 'flex'} items-center ml-1 ${sb('@[768px]/dashboard:ml-0 @[768px]/dashboard:mt-1 @[768px]/dashboard:border-t @[768px]/dashboard:border-gray-100 @[768px]/dashboard:px-2 @[768px]/dashboard:pt-2')}`}
+              >
+                {trailingAction}
+              </div>
+            )}
+          </div>
+          {!hideScrollbar && scrollbar.visible && (
             <div
-              className={`${bottomOnMobile ? 'hidden @[768px]/dashboard:flex' : 'flex'} items-center ml-1 ${sb('@[768px]/dashboard:ml-0 @[768px]/dashboard:mt-1 @[768px]/dashboard:border-t @[768px]/dashboard:border-gray-100 @[768px]/dashboard:px-2 @[768px]/dashboard:pt-2')}`}
+              className={`tabs-scrollbar-track ${sb('@[768px]/dashboard:hidden')}`}
+              aria-hidden="true"
+              style={{
+                width: '100%',
+                height: '4px',
+                marginTop: '2px',
+                backgroundColor: 'rgb(226 232 240)',
+                borderRadius: '9999px',
+                overflow: 'hidden',
+              }}
             >
-              {trailingAction}
+              <div
+                className="tabs-scrollbar-thumb"
+                style={{
+                  height: '100%',
+                  width: `${scrollbar.thumbWidth}px`,
+                  backgroundColor: 'rgb(100 116 139)',
+                  borderRadius: '9999px',
+                  transform: `translateX(${scrollbar.thumbOffset}px)`,
+                }}
+              />
             </div>
           )}
         </div>
-        {!hideScrollbar && scrollbar.visible && (
-          <div
-            className={`tabs-scrollbar-track ${sb('@[768px]/dashboard:hidden')}`}
-            aria-hidden="true"
-            style={{
-              width: '100%',
-              height: '4px',
-              marginTop: '2px',
-              backgroundColor: 'rgb(226 232 240)',
-              borderRadius: '9999px',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              className="tabs-scrollbar-thumb"
-              style={{
-                height: '100%',
-                width: `${scrollbar.thumbWidth}px`,
-                backgroundColor: 'rgb(100 116 139)',
-                borderRadius: '9999px',
-                transform: `translateX(${scrollbar.thumbOffset}px)`,
-              }}
-            />
-          </div>
-        )}
       </div>
       <SubTabsContext.Provider value={sidebarOnDesktop ? registerSubTabs : null}>
         <div className={`min-w-0 ${sb('@[768px]/dashboard:flex-1')}`}>

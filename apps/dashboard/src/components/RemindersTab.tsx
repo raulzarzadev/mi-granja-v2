@@ -3,10 +3,9 @@
 import { useRouter } from 'next/navigation'
 import React, { useMemo, useState } from 'react'
 import FarmTaskRegister from '@/components/FarmTaskRegister'
-import FarmTaskRow from '@/components/FarmTaskRow'
 import FirstReminderEmptyState from '@/components/FirstReminderEmptyState'
 import HealthRemindersCard from '@/components/HealthRemindersCard'
-import { EmojiIcon } from '@/components/Icon/emoji-icons'
+import PendingTasksTable, { type PendingTableItem } from '@/components/PendingTasksTable'
 import ReminderRow from '@/components/ReminderRow'
 import Tabs from '@/components/Tabs'
 import { type FarmPendingTask, useFarmPendingTasks } from '@/hooks/useFarmPendingTasks'
@@ -78,41 +77,34 @@ const RemindersTab: React.FC = () => {
     </div>
   )
 
-  const overdueTasks = (tasks: FarmPendingTask[]) => tasks.filter((t) => t.daysUntil < 0).length
+  const allPending = useMemo(() => {
+    const items: PendingTableItem[] = [
+      ...[...taskGroups.partos, ...taskGroups.destetes].map((task) => ({
+        id: `task-${task.id}`,
+        dueDate: new Date(task.dueDate),
+        task,
+      })),
+      ...groups.pending.map((reminder) => ({
+        id: `reminder-${reminder.id}`,
+        dueDate: new Date(reminder.dueDate),
+        reminder,
+      })),
+    ]
+    return items
+  }, [taskGroups, groups.pending])
 
-  /** Grupo colapsable; cerrado por defecto, el encabezado muestra conteo y vencidos. */
-  const group = (
-    emoji: string,
-    title: string,
-    count: number,
-    overdue: number,
-    content: React.ReactNode,
-  ) => (
-    <details className="group rounded-lg border border-gray-200 bg-white">
-      <summary className="flex items-center gap-2 px-3 py-2.5 cursor-pointer select-none list-none hover:bg-gray-50 rounded-lg [&::-webkit-details-marker]:hidden">
-        <span className="text-gray-400 transition-transform group-open:rotate-90">▸</span>
-        <EmojiIcon emoji={emoji} />
-        <span className="text-sm font-semibold text-gray-800">{title}</span>
-        <span className="text-xs text-gray-400">({count})</span>
-        {overdue > 0 && (
-          <span className="ml-auto text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">
-            {overdue} vencido{overdue !== 1 ? 's' : ''}
-          </span>
-        )}
-      </summary>
-      <div className="px-3 pb-3">
-        {count === 0 ? <p className="text-sm text-gray-400">Nada pendiente.</p> : content}
-      </div>
-    </details>
-  )
-
-  const taskList = (tasks: FarmPendingTask[]) => (
-    <div className="flex flex-col gap-2">
-      {tasks.map((task) => (
-        <FarmTaskRow key={task.id} task={task} onRegister={setRegistering} />
-      ))}
-    </div>
-  )
+  const overdueCounts = useMemo(() => {
+    const today = startOfDay().getTime()
+    const counts = { all: 0, partos: 0, destetes: 0, reminders: 0 }
+    for (const item of allPending) {
+      if (item.dueDate.getTime() >= today || Number.isNaN(item.dueDate.getTime())) continue
+      counts.all += 1
+      if (item.task?.kind === 'parto') counts.partos += 1
+      else if (item.task?.kind === 'destete') counts.destetes += 1
+      else counts.reminders += 1
+    }
+    return counts
+  }, [allPending])
 
   if (isLoading) {
     return (
@@ -162,69 +154,48 @@ const RemindersTab: React.FC = () => {
         </button>
       </div>
 
-      <Tabs
-        tabsId="reminders-section"
-        tabs={[
-          {
-            label: '📋 Todos',
-            badgeCount:
-              taskGroups.partos.length + taskGroups.destetes.length + groups.pending.length,
-            content: (
-              <div className="space-y-4">
-                {' '}
-                {group(
-                  '🤰',
-                  'Partos',
-                  taskGroups.partos.length,
-                  overdueTasks(taskGroups.partos),
-                  taskList(taskGroups.partos),
-                )}
-                {group(
-                  '🍼',
-                  'Destetes',
-                  taskGroups.destetes.length,
-                  overdueTasks(taskGroups.destetes),
-                  taskList(taskGroups.destetes),
-                )}
-                {group(
-                  '⏰',
-                  'Recordatorios',
-                  groups.pending.length,
-                  groups.overdueCount,
-                  renderList(groups.pending),
-                )}
-              </div>
-            ),
-          },
-          {
-            label: '🤰 Partos',
-            badgeCount: taskGroups.partos.length,
-            content: taskGroups.partos.length ? (
-              taskList(taskGroups.partos)
-            ) : (
-              <p className="py-4 text-sm text-gray-500">No hay partos pendientes.</p>
-            ),
-          },
-          {
-            label: '🍼 Destetes',
-            badgeCount: taskGroups.destetes.length,
-            content: taskGroups.destetes.length ? (
-              taskList(taskGroups.destetes)
-            ) : (
-              <p className="py-4 text-sm text-gray-500">No hay destetes pendientes.</p>
-            ),
-          },
-          {
-            label: '⏰ Recordatorios',
-            badgeCount: groups.pending.length,
-            content: groups.pending.length ? (
-              renderList(groups.pending)
-            ) : (
-              <p className="py-4 text-sm text-gray-500">No hay recordatorios pendientes.</p>
-            ),
-          },
-        ]}
-      />
+      <div className="[&_[role=tabpanel]]:pt-3">
+        <Tabs
+          tabsId="reminders-section"
+          tabs={[
+            {
+              label: '📋 Todos',
+              badgeCount: overdueCounts.all,
+              content: <PendingTasksTable items={allPending} onRegister={setRegistering} />,
+            },
+            {
+              label: '🤰 Partos',
+              badgeCount: overdueCounts.partos,
+              content: (
+                <PendingTasksTable
+                  items={allPending.filter((item) => item.task?.kind === 'parto')}
+                  onRegister={setRegistering}
+                />
+              ),
+            },
+            {
+              label: '🍼 Destetes',
+              badgeCount: overdueCounts.destetes,
+              content: (
+                <PendingTasksTable
+                  items={allPending.filter((item) => item.task?.kind === 'destete')}
+                  onRegister={setRegistering}
+                />
+              ),
+            },
+            {
+              label: '⏰ Recordatorios',
+              badgeCount: overdueCounts.reminders,
+              content: (
+                <PendingTasksTable
+                  items={allPending.filter((item) => Boolean(item.reminder))}
+                  onRegister={setRegistering}
+                />
+              ),
+            },
+          ]}
+        />
+      </div>
 
       <HealthRemindersCard />
 
