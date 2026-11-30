@@ -33,7 +33,7 @@ export interface AnimalRecord {
 
   // Campos comunes
   veterinarian?: string
-  cost?: number // centavos
+  cost?: number // pesos; sanidad masiva captura el costo por animal
   notes?: string
 
   // Campos específicos para registros de ordeño

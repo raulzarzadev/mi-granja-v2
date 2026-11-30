@@ -28,6 +28,8 @@ export interface FarmProductionProfile {
 export interface Farm {
   id: string
   name: string
+  /** ISO 4217. Existing farms default to MXN. Amounts remain stored in hundredths. */
+  currency?: string
   description?: string
   photoURL?: string
   ownerId: string

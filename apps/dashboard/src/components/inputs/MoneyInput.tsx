@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { useFarmCurrency } from '@/hooks/useFarmCurrency'
 
 // ── Helpers ──
 
@@ -30,6 +31,7 @@ export interface MoneyInputProps {
   placeholder?: string
   disabled?: boolean
   className?: string
+  prominent?: boolean
 }
 
 /**
@@ -44,7 +46,10 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
   placeholder = '0.00',
   disabled = false,
   className = '',
+  prominent = false,
 }) => {
+  const { currency } = useFarmCurrency()
+  const inputId = React.useId()
   const [display, setDisplay] = React.useState(() =>
     value != null && value > 0 ? (value / 100).toFixed(2) : '',
   )
@@ -72,12 +77,17 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
 
   return (
     <div className={className}>
-      {label && <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>}
+      {label && (
+        <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 mb-1">
+          {label}
+        </label>
+      )}
       <div className="flex items-stretch border border-gray-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-green-500 focus-within:border-green-500">
         <span className="flex items-center px-3 bg-gray-50 border-r border-gray-300 text-gray-500 text-sm select-none">
-          $
+          {currency}
         </span>
         <input
+          id={inputId}
           type="text"
           inputMode="decimal"
           value={display}
@@ -85,7 +95,7 @@ export const MoneyInput: React.FC<MoneyInputProps> = ({
           onBlur={handleBlur}
           placeholder={placeholder}
           disabled={disabled}
-          className="w-full px-3 py-2 text-sm outline-none disabled:bg-gray-100"
+          className={`min-w-0 w-full px-3 outline-none disabled:bg-gray-100 ${prominent ? 'py-3 text-center text-2xl font-semibold tabular-nums sm:text-3xl' : 'py-2 text-sm'}`}
         />
         {suffix && (
           <span className="flex items-center px-3 bg-gray-50 border-l border-gray-300 text-gray-400 text-xs whitespace-nowrap select-none">
@@ -122,6 +132,7 @@ export function MoneyField<TFieldValues extends FieldValues>({
   placeholder = '0.00',
   disabled,
 }: MoneyFieldProps<TFieldValues>) {
+  const { currency } = useFarmCurrency()
   const { register, setValue, watch, formState } = useFormContext<TFieldValues>()
   const val = watch(name) as string
 
@@ -154,7 +165,7 @@ export function MoneyField<TFieldValues extends FieldValues>({
         }`}
       >
         <span className="flex items-center px-3 bg-gray-50 border-r border-gray-300 text-gray-500 text-sm select-none">
-          $
+          {currency}
         </span>
         <input
           id={name}

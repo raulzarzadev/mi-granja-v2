@@ -255,3 +255,16 @@ En Recordatorios → Todos se muestra una lista única de partos, destetes y rec
 
 
 Recordatorios usa una tabla con Fecha prevista, Tipo, Pendiente, Animal y Estado. Los vencidos aparecen primero; orden inicial por fecha ascendente dentro de vencidos y próximos. Las cabeceras permiten ordenar por fecha, tipo, pendiente y animal sin desplazar vencidos detrás de próximos. Pulsar el pendiente abre el modal existente y mantiene los formularios de registro de parto/destete.
+
+
+La navegación principal muestra Historial de registros al final, después de Granja. Sustituye el nombre Registros y conserva la URL `?dashboard-main=registros` y sus filtros.
+
+
+## Gastos de granja (2026-11-30)
+
+La vista Granja → Gastos permite al dueño y colaboradores activos admin y manager gestionar gastos con monto entero en centavos MXN, categoría, concepto y fecha. Animales, proveedor y notas son opcionales. Consolida registros antiguos sin duplicarlos y sanidad con costo por animal; los originales mantienen su detalle. Los respaldos incluyen expenses y remapean referencias. No hay acción ni fuente financiera nueva habilitada en el asistente: orientar al formulario, sin afirmar ejecución. Contrato y límites en [Gastos](../features/expenses.md). El selector de granja distingue granjas propias, colaboraciones e invitaciones pendientes.
+
+
+### 2026-11-30 — Moneda por granja
+
+Farm.currency admite monedas ISO del catálogo Intl, con MXN por defecto. Configuración permite al propietario guardarla explícitamente; cambia presentación en Gastos, Ventas y Estadísticas sin conversión. Se conserva el almacenamiento en centésimas. Los respaldos preservan moneda; combinar exige coincidencia. El asistente no tiene herramientas nuevas para configurar moneda ni convertir importes: remitir a Granja → Configuración.

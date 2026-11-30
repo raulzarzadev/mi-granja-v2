@@ -4,8 +4,10 @@ import React, { useState } from 'react'
 import { useAppFeedback } from '@/components/AppFeedbackProvider'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import { Modal } from '@/components/Modal'
+import ModalExpense from '@/components/ModalExpense'
 import RecordForm, { RecordFormState } from '@/components/RecordForm'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
+import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useReminders } from '@/hooks/useReminders'
 import { buildRecordFromForm, getTodayLocalDateString } from '@/lib/records'
 import { Animal } from '@/types/animals'
@@ -25,6 +27,8 @@ const ModalBulkHealthAction: React.FC<ModalBulkHealthActionProps> = ({
   onSuccess,
   onRemoveAnimal,
 }) => {
+  const canAccessExpenses = useExpenseAccess()
+  const [expenseOpen, setExpenseOpen] = useState(false)
   const { notify } = useAppFeedback()
   const { addBulkRecord } = useAnimalCRUD()
   const { createReminder } = useReminders()
@@ -173,7 +177,21 @@ const ModalBulkHealthAction: React.FC<ModalBulkHealthActionProps> = ({
 
         {/* Formulario del registro */}
         <div className="">
-          <RecordForm value={formData} onChange={setFormData} mode="bulk" />
+          {expenseOpen && (
+            <ModalExpense
+              initialAnimalIds={selectedAnimals.map((animal) => animal.id)}
+              onClose={() => setExpenseOpen(false)}
+            />
+          )}
+          <RecordForm
+            value={formData}
+            onChange={setFormData}
+            mode="bulk"
+            onNewExpense={() => {
+              if (canAccessExpenses) setExpenseOpen(true)
+              else notify('Solo el dueño y administradores pueden registrar gastos.')
+            }}
+          />
 
           {formData.type === 'health' && formData.cost && (
             <div>

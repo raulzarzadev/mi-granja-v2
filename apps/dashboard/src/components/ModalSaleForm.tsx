@@ -10,6 +10,7 @@ import { MoneyInput } from '@/components/inputs/MoneyInput'
 import { WeightInput } from '@/components/inputs/WeightInput'
 import { Modal } from '@/components/Modal'
 import { RootState } from '@/features/store'
+import { useFarmCurrency } from '@/hooks/useFarmCurrency'
 import { useFormDraft } from '@/hooks/useFormDraft'
 import { useSalesCRUD } from '@/hooks/useSalesCRUD'
 import {
@@ -66,6 +67,7 @@ const ModalSaleForm: React.FC<ModalSaleFormProps> = ({
   onCommit,
   draftStorageKey,
 }) => {
+  const { money } = useFarmCurrency()
   const { confirmAction } = useAppFeedback()
   const { animals } = useSelector((state: RootState) => state.animals)
   const {
@@ -522,9 +524,7 @@ const ModalSaleForm: React.FC<ModalSaleFormProps> = ({
                       : '— kg'}
                   </span>
                   <span className="font-semibold text-gray-900">
-                    {totalCentavos > 0
-                      ? `$${(totalCentavos / 100).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`
-                      : '—'}
+                    {totalCentavos > 0 ? money(totalCentavos) : '—'}
                   </span>
                 </div>
               </div>

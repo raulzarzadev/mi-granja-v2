@@ -25,6 +25,7 @@ interface Props {
   value: RecordFormState
   onChange: (next: RecordFormState) => void
   mode?: 'single' | 'bulk'
+  onNewExpense?: () => void
 }
 
 const clinicalCategories: ReadonlyArray<AnimalRecord['category']> = [
@@ -36,7 +37,7 @@ const clinicalCategories: ReadonlyArray<AnimalRecord['category']> = [
 
 const editableTypes: RecordType[] = ['note', 'health', 'weight', 'birth', 'expense']
 
-export const RecordForm: React.FC<Props> = ({ value, onChange, mode = 'single' }) => {
+export const RecordForm: React.FC<Props> = ({ value, onChange, mode = 'single', onNewExpense }) => {
   const noteCategories = useMemo(() => ['general', 'observation', 'other'] as const, [])
 
   const healthCategories = useMemo(
@@ -79,6 +80,10 @@ export const RecordForm: React.FC<Props> = ({ value, onChange, mode = 'single' }
             aria-label="Tipo"
             value={value.type}
             onChange={(t) => {
+              if (t === 'expense' && onNewExpense) {
+                onNewExpense()
+                return
+              }
               if (t === 'weight' || t === 'birth' || t === 'expense') {
                 onChange({ ...value, type: t, category: 'general', categories: undefined })
               } else {

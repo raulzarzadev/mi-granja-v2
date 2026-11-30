@@ -15,6 +15,7 @@ import React, {
 import { IconLabel } from './Icon/emoji-icons'
 
 type Tab = {
+  slug?: string
   label: string
   content: ReactNode
   badgeCount?: number
@@ -140,8 +141,8 @@ const Tabs: React.FC<TabsProps> = ({
   const navigationQuery = useSearchParams()?.toString() || ''
 
   const slugs = useMemo(
-    () => tabs.map((tab, i) => slugify(tab.label) || String(i)),
-    [tabs.map((t) => t.label).join(',')],
+    () => tabs.map((tab, i) => tab.slug || slugify(tab.label) || String(i)),
+    [tabs.map((t) => `${t.slug || ''}:${t.label}`).join(',')],
   )
 
   const resolveTab = useCallback((): number => {

@@ -1,6 +1,7 @@
 'use client'
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PiCaretRight, PiCheck, PiPlus } from 'react-icons/pi'
 import { useSelector } from 'react-redux'
 import { useAppFeedback } from '@/components/AppFeedbackProvider'
 import { RootState } from '@/features/store'
@@ -12,7 +13,7 @@ import Button from './buttons/Button'
 import FarmAvatar from './FarmAvatar'
 import ModalCreateFarm from './ModalCreateFarm'
 import ModalEditFarm from './ModalEditFarm'
-import MyRole from './MyRole'
+import MyRole, { getRoleLabel } from './MyRole'
 
 const FarmSwitcherBar = ({
   children,
@@ -56,8 +57,15 @@ const FarmSwitcherBar = ({
         setDropdownOpen(false)
       }
     }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDropdownOpen(false)
+    }
+    document.addEventListener('keydown', handleEscape)
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
   }, [])
 
   const allFarms = useMemo(() => {
@@ -136,110 +144,103 @@ const FarmSwitcherBar = ({
               </button>
 
               {dropdownOpen && (
-                <div
-                  className={`absolute top-full left-0 z-50 mt-1 max-h-80 w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg`}
-                >
-                  {myFarms?.length > 0 && (
-                    <>
-                      <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                        Mis Granjas
-                      </p>
-                      {myFarms.map((farm: Farm) => (
-                        <button
-                          key={farm.id}
-                          onClick={() => handleFarmSelect({ ...farm, _type: 'owned' })}
-                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-gray-50 ${
-                            currentFarm?.id === farm.id
-                              ? 'bg-green-50 text-green-700'
-                              : 'text-gray-700'
-                          }`}
-                        >
-                          {currentFarm?.id === farm.id ? (
-                            <svg
-                              className="h-4 w-4 flex-shrink-0 text-green-600"
-                              fill="currentColor"
-                              viewBox="0 0 20 20"
-                            >
-                              <path
-                                fillRule="evenodd"
-                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                clipRule="evenodd"
-                              />
-                            </svg>
-                          ) : (
-                            <span className="w-4" />
-                          )}
-                          <span className="truncate">{farm.name}</span>
-                          <MyRole farm={farm} />
-                        </button>
+                <div className="absolute left-0 top-full z-50 mt-2 w-full min-w-72 max-w-[calc(100vw-1rem)] rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-xl">
+                  <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                    <h2 className="text-sm font-semibold">Tus granjas</h2>
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                      {allFarms.length}
+                    </span>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto overscroll-contain p-1.5">
+                    {[
+                      {
+                        label: 'Mis granjas',
+                        farms: allFarms.filter((farm) => farm._type === 'owned'),
+                      },
+                      {
+                        label: 'Colaboraciones',
+                        farms: allFarms.filter(
+                          (farm) =>
+                            farm._type === 'invited' && farm.invitationMeta?.status !== 'pending',
+                        ),
+                      },
+                      {
+                        label: 'Invitaciones pendientes',
+                        farms: allFarms.filter(
+                          (farm) =>
+                            farm._type === 'invited' && farm.invitationMeta?.status === 'pending',
+                        ),
+                      },
+                    ]
+                      .filter((group) => group.farms.length)
+                      .map((group) => (
+                        <div key={group.label} className="mb-1 last:mb-0">
+                          <p className="px-2.5 pb-1 pt-2 text-xs font-medium text-gray-500">
+                            {group.label}
+                          </p>
+                          {group.farms.map((farm) => {
+                            const pending = farm.invitationMeta?.status === 'pending'
+                            const selected = !pending && currentFarm?.id === farm.id
+                            return (
+                              <button
+                                key={farm.id}
+                                type="button"
+                                onClick={() => handleFarmSelect(farm)}
+                                aria-current={selected ? 'true' : undefined}
+                                className={`flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-green-700 ${selected ? 'bg-green-50 text-green-900' : 'text-gray-800 hover:bg-gray-50'}`}
+                              >
+                                <FarmAvatar
+                                  name={farm.name}
+                                  photoURL={farm.photoURL}
+                                  size="sm"
+                                  className="shrink-0"
+                                />
+                                <span className="min-w-0 flex-1">
+                                  <span
+                                    className="block truncate text-sm font-semibold"
+                                    title={farm.name}
+                                  >
+                                    {farm.name}
+                                  </span>
+                                  <span className="mt-0.5 block text-xs text-gray-500">
+                                    {farm._type === 'owned'
+                                      ? 'Propietario'
+                                      : farm.invitationMeta?.role
+                                        ? getRoleLabel(farm.invitationMeta.role)
+                                        : 'Colaborador'}
+                                  </span>
+                                </span>
+                                {selected ? (
+                                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-green-700">
+                                    <PiCheck className="h-4 w-4" aria-hidden="true" />
+                                    Actual
+                                  </span>
+                                ) : pending ? (
+                                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-amber-800">
+                                    Revisar
+                                    <PiCaretRight aria-hidden="true" />
+                                  </span>
+                                ) : null}
+                              </button>
+                            )
+                          })}
+                        </div>
                       ))}
-                      {/* Button create new farm. show modal. Show disclaimer in the modal to limit if current plan is not enough  */}
+                  </div>
+                  {myFarms?.length > 0 && (
+                    <div className="border-t border-gray-100 p-1.5">
                       <button
+                        type="button"
                         onClick={() => {
                           setShowCreateModal(true)
                           setDropdownOpen(false)
                         }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50"
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium text-green-800 hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-green-700"
                       >
-                        <svg
-                          className="h-4 w-4 flex-shrink-0 text-gray-400"
-                          fill="currentColor"
-                          viewBox="0 0 20 20"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                        <span>Nueva granja</span>
+                        <PiPlus className="h-5 w-5" aria-hidden="true" />
+                        Nueva granja
                       </button>
-                    </>
-                  )}
-
-                  {invitationFarms?.length > 0 && (
-                    <>
-                      <div className="my-1 border-t border-gray-100" />
-                      <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                        Invitaciones
-                      </p>
-                      {invitationFarms.map((farm: Farm) => {
-                        const pending = farm.invitationMeta?.status === 'pending'
-                        const isSelected = !pending && currentFarm?.id === farm.id
-                        return (
-                          <button
-                            key={farm.id}
-                            onClick={() => handleFarmSelect({ ...farm, _type: 'invited' })}
-                            className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-gray-50 ${
-                              isSelected ? 'bg-green-50 text-green-700' : 'text-gray-700'
-                            }`}
-                          >
-                            {isSelected ? (
-                              <svg
-                                className="h-4 w-4 flex-shrink-0 text-green-600"
-                                fill="currentColor"
-                                viewBox="0 0 20 20"
-                              >
-                                <path
-                                  fillRule="evenodd"
-                                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                  clipRule="evenodd"
-                                />
-                              </svg>
-                            ) : (
-                              <span className="w-4" />
-                            )}
-                            <span className="truncate">{farm.name}</span>
-                            <MyRole farm={farm} />
-                            {pending && (
-                              <span className="ml-auto rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-medium text-orange-600">
-                                Pendiente
-                              </span>
-                            )}
-                          </button>
-                        )
-                      })}
-                    </>
+                    </div>
                   )}
                 </div>
               )}

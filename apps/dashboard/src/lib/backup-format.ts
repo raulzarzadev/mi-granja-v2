@@ -15,9 +15,24 @@ export const BACKUP_FORMAT = {
       reminders: 0,
       farmInvitations: 0,
       sales: 0,
+      expenses: 0,
     },
   },
   _types: {
+    expense: {
+      id: 'string',
+      farmId: 'string',
+      date: 'ISO 8601',
+      amountCents: 'number (centésimas enteras de farm.currency)',
+      category: 'labor | machinery | repairs | feed | medicine | vet | transport | other_expense',
+      concept: 'string',
+      supplier: 'string opcional',
+      notes: 'string opcional',
+      animalIds: '[string] opcional',
+      createdBy: 'string',
+      createdAt: 'ISO 8601',
+      updatedAt: 'ISO 8601',
+    },
     animal: {
       id: 'string',
       farmerId: 'string (ID del usuario)',
@@ -117,6 +132,7 @@ export const BACKUP_FORMAT = {
       updatedAt: 'ISO 8601',
     },
     farm: {
+      currency: 'string ISO 4217 (opcional; MXN por defecto)',
       id: 'string',
       name: 'string',
       description: 'string (opcional)',
@@ -173,6 +189,7 @@ export const BACKUP_FORMAT = {
   reminders: [],
   farmInvitations: [],
   sales: [],
+  expenses: [],
 }
 
 export const BACKUP_SCHEMA_JSON = JSON.stringify(BACKUP_FORMAT, null, 2)

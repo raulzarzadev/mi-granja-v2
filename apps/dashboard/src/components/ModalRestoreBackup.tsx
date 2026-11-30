@@ -417,6 +417,10 @@ const ModalRestoreBackup: React.FC<Props> = ({ isOpen, onClose }) => {
             </div>
 
             {/* Lista de animales que se crearán */}
+            <p className="text-sm text-gray-600">
+              Moneda del respaldo: {String(backupData.farm.currency || 'MXN')}. Combinar conserva la
+              moneda actual; reemplazar recupera la del respaldo.
+            </p>
             <ConfirmAnimalsTable animals={backupData.animals || []} />
 
             {/* Otros conteos */}
@@ -571,6 +575,7 @@ const COLLECTION_LABELS: Record<string, string> = {
   reminders: 'Recordatorios',
   farmInvitations: 'Invitaciones',
   sales: 'Ventas',
+  expenses: 'Gastos',
 }
 
 const ANIMAL_TYPE_LABELS: Record<string, string> = {
@@ -702,6 +707,11 @@ function ConfirmAnimalsTable({ animals }: { animals: Record<string, unknown>[] }
 
 function ConfirmOtherCollections({ data, mode }: { data: BackupFile; mode: 'merge' | 'replace' }) {
   const items = [
+    {
+      label: 'Gastos',
+      count: data.expenses?.length || 0,
+      detail: 'Se restaurarán en centavos con referencias actualizadas a sus animales.',
+    },
     {
       label: 'Registros reproductivos',
       count: data.breedingRecords?.length || 0,

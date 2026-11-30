@@ -523,3 +523,18 @@ Los badges de las pestañas y submenús de Recordatorios cuentan solo vencidos. 
 ## 2026-11-30 — Columnas de creación y vencimiento
 
 La tabla separa Creado hace y Vencimiento, con Tipo y Animal(es). Las tareas derivadas sin fecha propia no inventan createdAt. Se conservan orden y acciones de detalle.
+
+
+## 2026-11-30 — Historial de registros al final
+
+Registros pasa al último acceso visible, después de Granja, y se renombra Historial de registros. Se conserva su slug registros para no romper enlaces.
+
+
+## 2026-11-30 — Gastos mensuales y acceso de gerentes
+
+Se agrega colección expenses, CRUD compartido con controles de propietario/admin/manager activo y vista consolidada de sanidad/gastos antiguos. Se documentan unidades, deduplicación y exclusión de reversiones. Respaldos exportan, validan y restauran gastos con referencias remapeadas; eliminación definitiva incluye expenses. Modal con monto principal compacto, fecha reutilizable y detalles opcionales plegables. El asistente no incorpora ejecución financiera. Pruebas cubren importes, permisos, respaldo, formulario y visualización. También se renombra Historial de registros y se mejora el selector de granjas sin cambiar rutas.
+
+
+### 2026-11-30 — Moneda por granja
+
+Farm.currency admite monedas ISO del catálogo Intl, con MXN por defecto. Configuración permite al propietario guardarla explícitamente; cambia presentación en Gastos, Ventas y Estadísticas sin conversión. Se conserva el almacenamiento en centésimas. Los respaldos preservan moneda; combinar exige coincidencia. El asistente no tiene herramientas nuevas para configurar moneda ni convertir importes: remitir a Granja → Configuración.

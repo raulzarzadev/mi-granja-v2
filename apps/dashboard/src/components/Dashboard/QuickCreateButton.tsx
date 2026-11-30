@@ -6,6 +6,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import AiAssistant from '@/components/AiAssistant'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import ModalAnimalForm from '@/components/ModalAnimalForm'
+import ModalExpense from '@/components/ModalExpense'
+import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useAnimalSelection } from './AnimalSelectionContext'
 
 export default function QuickCreateButton({
@@ -15,6 +17,8 @@ export default function QuickCreateButton({
   placement?: 'floating' | 'sidebar'
   hideAssistant?: boolean
 }) {
+  const canAccessExpenses = useExpenseAccess()
+  const [expenseOpen, setExpenseOpen] = useState(false)
   const router = useRouter()
   const { selectedAnimalIds } = useAnimalSelection()
   const [expanded, setExpanded] = useState(false)
@@ -163,6 +167,19 @@ export default function QuickCreateButton({
                 : 'pointer-events-none absolute inset-0'
             }
           >
+            {canAccessExpenses && (
+              <button
+                type="button"
+                onClick={() => {
+                  setExpanded(false)
+                  setExpenseOpen(true)
+                }}
+                className={`${actionClass} bottom-72 right-0`}
+              >
+                <EmojiIcon emoji="💰" className="h-6 w-6" />
+                <span className={labelClass}>Nuevo gasto</span>
+              </button>
+            )}
             <Link
               href="/registro/nuevo"
               onClick={() => setExpanded(false)}
@@ -261,6 +278,9 @@ export default function QuickCreateButton({
           if (!open) triggerRef.current?.focus()
         }}
       />
+      {expenseOpen && (
+        <ModalExpense initialAnimalIds={selectedAnimalIds} onClose={() => setExpenseOpen(false)} />
+      )}
       <ModalAnimalForm
         open={animalOpen}
         onClose={() => {

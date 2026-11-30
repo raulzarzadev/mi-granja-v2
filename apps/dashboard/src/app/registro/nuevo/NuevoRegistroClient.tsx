@@ -10,11 +10,13 @@ import InputSelectAnimals from '@/components/inputs/InputSelectAnimals'
 import RecordCategoryPicker from '@/components/inputs/RecordCategoryPicker'
 import RecordMedicationsInput from '@/components/inputs/RecordMedicationsInput'
 import ModalChangeStage from '@/components/ModalChangeStage'
+import ModalExpense from '@/components/ModalExpense'
 import ModalSaleForm from '@/components/ModalSaleForm'
 import PageShell from '@/components/PageShell'
 import RegisterBirthFromStage from '@/components/RegisterBirthFromStage'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
 import { useCurrentFarmAreas } from '@/hooks/useCurrentFarmAreas'
+import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useReminders } from '@/hooks/useReminders'
 import { buildRecordFromForm, getRecordCategories, getTodayLocalDateString } from '@/lib/records'
 import {
@@ -70,6 +72,8 @@ const clinicalCategories: ReadonlyArray<RecordCategory> = [
 ]
 
 export default function NuevoRegistroClient() {
+  const canAccessExpenses = useExpenseAccess()
+  const [expenseOpen, setExpenseOpen] = useState(false)
   const { notify } = useAppFeedback()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -250,6 +254,9 @@ export default function NuevoRegistroClient() {
 
   return (
     <PageShell title="Nuevo Registro">
+      {expenseOpen && (
+        <ModalExpense initialAnimalIds={selectedAnimalIds} onClose={() => setExpenseOpen(false)} />
+      )}
       {/* Step indicator */}
       <div className="flex items-center justify-between mb-6">
         {STEPS.map((s, i) => (
@@ -296,6 +303,16 @@ export default function NuevoRegistroClient() {
           <div>
             <label className="block text-sm font-medium mb-2">Tipo de registro</label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {canAccessExpenses && (
+                <button
+                  type="button"
+                  onClick={() => setExpenseOpen(true)}
+                  className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-gray-200 px-3 py-3 text-sm font-medium text-gray-600 hover:bg-green-50"
+                >
+                  <EmojiIcon emoji="💰" />
+                  Gasto de granja
+                </button>
+              )}
               {(['stage', 'sale', 'weight', 'health', 'note'] as const).map((t) => (
                 <button
                   key={t}

@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
+import { useFarmCurrency } from '@/hooks/useFarmCurrency'
 import {
   Sale,
   sale_price_type_labels,
@@ -13,11 +14,6 @@ import {
 interface SaleCardProps {
   sale: Sale
   onClick?: () => void
-}
-
-const formatPrice = (centavos?: number) => {
-  if (!centavos) return '—'
-  return `$${(centavos / 100).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`
 }
 
 const formatDate = (date?: Date | string) => {
@@ -40,6 +36,8 @@ const formatWeight = (grams: number) => {
 }
 
 const SaleCard: React.FC<SaleCardProps> = ({ sale, onClick }) => {
+  const { money } = useFarmCurrency()
+  const formatPrice = (amount?: number) => (amount ? money(amount) : '—')
   const totalWeight = getTotalWeight(sale)
   const totalAmount = getTotalAmount(sale)
 

@@ -80,3 +80,10 @@ El selector de granja usa una sola fila compacta: avatar, nombre, etiqueta «Col
 
 
 El selector de granja se ubica a la izquierda del navbar, con «Colaborador: rol». El logo de la granja/app queda centrado en escritorio; las acciones de usuario quedan a la derecha. En móvil, el selector ocupa una segunda fila compacta a la izquierda para evitar solapamientos. Se retira el selector duplicado encima del contenido del dashboard.
+
+
+## Moneda de la granja
+
+`Farm.currency` configura la moneda ISO 4217 desde Granja → Configuración. MXN es el valor por defecto de granjas y respaldos anteriores. El catálogo se obtiene de Intl.supportedValuesOf('currency'), sin limitarlo a una lista regional. Solo el propietario puede modificarla; los demás la consultan. Gastos, entradas monetarias reutilizables, Ventas y Estadísticas usan el mismo formato con código explícito. Cambiar moneda no convierte valores. El contrato de almacenamiento sigue siendo enteros de centésimas (dos decimales), incluso para monedas con otras convenciones de fracciones. No hay tipos de cambio ni contabilidad multimoneda dentro de una granja.
+
+Los respaldos preservan currency, la validan y muestran la moneda antes de restaurar. Reemplazar aplica la moneda del respaldo; combinar exige la misma moneda para evitar mezclar importes. La suscripción de la plataforma conserva su moneda de facturación independiente.

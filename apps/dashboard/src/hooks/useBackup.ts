@@ -1,5 +1,7 @@
 'use client'
 
+import { getFarmCurrency } from '@mi-granja/shared/lib/currency'
+
 import {
   arrayUnion,
   collection,
@@ -17,6 +19,7 @@ import {
 import { useCallback, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { RootState } from '@/features/store'
+import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { trackBackupRestored, trackExportRequested } from '@/lib/analytics/track'
 import {
   BACKUP_TYPE_DESCRIPTIONS,
@@ -107,6 +110,7 @@ function sanitizeFarmForRestore(value: Record<string, unknown>): Record<string, 
 }
 
 export function useBackup() {
+  const canAccessExpenses = useExpenseAccess()
   const { user } = useSelector((state: RootState) => state.auth)
   const { currentFarm } = useSelector((state: RootState) => state.farm)
   const [isExporting, setIsExporting] = useState(false)
@@ -155,6 +159,7 @@ export function useBackup() {
         (invitation) => !invitation.status || invitation.status === 'pending',
       )
       const sales = await fetchFarmCollection('sales', 'ventas', 85)
+      const expenses = canAccessExpenses ? await fetchFarmCollection('expenses', 'gastos', 90) : []
       const animalRecords = animals.reduce(
         (total, animal) => total + (Array.isArray(animal.records) ? animal.records.length : 0),
         0,
@@ -183,6 +188,7 @@ export function useBackup() {
         reminders: serializeForBackup(reminders),
         farmInvitations: serializeForBackup(farmInvitations),
         sales: serializeForBackup(sales),
+        expenses: serializeForBackup(expenses),
       })
       const validation = validateBackupFile(backup, currentFarm.id)
       if (!validation.valid || !validation.data) {
@@ -217,7 +223,7 @@ export function useBackup() {
     } finally {
       setIsExporting(false)
     }
-  }, [user?.id, currentFarm?.id, currentFarm?.name])
+  }, [user?.id, currentFarm?.id, currentFarm?.name, currentFarm?.currency, canAccessExpenses])
 
   const parseBackupFile = useCallback(
     async (file: File): Promise<ValidationResult> => {
@@ -301,6 +307,15 @@ export function useBackup() {
             breedingIdMap.set(breeding.id, doc(collection(db, 'breedingRecords')).id)
           }
         })
+        if (
+          mode === 'merge' &&
+          getFarmCurrency(data.farm.currency as string | undefined) !==
+            getFarmCurrency(currentFarm.currency)
+        ) {
+          throw new Error(
+            'No se pueden combinar respaldos con distinta moneda. Revisa la moneda de ambas granjas.',
+          )
+        }
         const sourceFarm = deserializeFromBackup('farm', data.farm)
         const sourceAreas = Array.isArray(sourceFarm.areas)
           ? (sourceFarm.areas as Record<string, unknown>[])
@@ -363,6 +378,20 @@ export function useBackup() {
           return { ref: doc(collection(db, 'sales')), data: sale }
         })
 
+        if ((data.expenses?.length || 0) > 0 && !canAccessExpenses)
+          throw new Error('Solo el dueño, administradores y gerentes pueden restaurar gastos.')
+        const expenseWrites: PlannedWrite[] = (data.expenses || []).map((rawExpense) => {
+          const expense = deserializeFromBackup('expenses', rawExpense)
+          delete expense.id
+          expense.farmId = currentFarm.id
+          expense.createdBy = user.id
+          if (Array.isArray(expense.animalIds))
+            expense.animalIds = expense.animalIds
+              .map((id) => remapId(id, animalIdMap))
+              .filter(Boolean)
+          return { ref: doc(collection(db, 'expenses')), data: expense }
+        })
+
         const existingInvitationsSnapshot = await getDocs(
           query(collection(db, 'farmInvitations'), where('farmId', '==', currentFarm.id)),
         )
@@ -401,6 +430,7 @@ export function useBackup() {
           ...breedingWrites,
           ...reminderWrites,
           ...saleWrites,
+          ...expenseWrites,
           ...invitationWrites,
         ]
         setProgress({ phase: 'restore', percent: 20, message: 'Escribiendo datos restaurados...' })
@@ -429,6 +459,7 @@ export function useBackup() {
             'breedingRecords',
             'reminders',
             'sales',
+            ...(canAccessExpenses ? (['expenses'] as const) : []),
             'farmInvitations',
           ] as const
           const existingSnapshots = await Promise.all(
@@ -483,6 +514,7 @@ export function useBackup() {
         counts.breedingRecords = breedingWrites.length
         counts.reminders = reminderWrites.length
         counts.sales = saleWrites.length
+        counts.expenses = expenseWrites.length
         counts.farmInvitations = invitationWrites.length
         setProgress({ phase: 'restore', percent: 100, message: 'Restauración completada' })
         trackBackupRestored({ mode, success: true, error_count: 0 })
@@ -499,7 +531,7 @@ export function useBackup() {
         setIsRestoring(false)
       }
     },
-    [user?.id, currentFarm?.id, currentFarm?.name],
+    [user?.id, currentFarm?.id, currentFarm?.name, currentFarm?.currency, canAccessExpenses],
   )
 
   return {

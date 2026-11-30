@@ -1,4 +1,7 @@
 'use client'
+
+import { getFarmCurrency, isFarmCurrency } from '@mi-granja/shared/lib/currency'
+
 import {
   addDoc,
   arrayRemove,
@@ -183,6 +186,7 @@ export const useFarmCRUD = () => {
 
     const newFarmData = {
       ...farmData,
+      currency: getFarmCurrency(farmData.currency),
       ownerId: user.id,
       areas: [],
       collaborators: [],
@@ -197,6 +201,7 @@ export const useFarmCRUD = () => {
       const createdFarm: Farm = {
         id: docRef.id,
         ...farmData,
+        currency: getFarmCurrency(farmData.currency),
         ownerId: user.id,
         areas: [],
         collaborators: [],
@@ -228,6 +233,8 @@ export const useFarmCRUD = () => {
     farmId: string,
     updates: Partial<Omit<Farm, 'id' | 'ownerId' | 'createdAt'>>,
   ) => {
+    if (updates.currency !== undefined && !isFarmCurrency(updates.currency))
+      throw new Error('Selecciona una moneda válida.')
     try {
       const farmRef = doc(db, 'farms', farmId)
       const updateData = {

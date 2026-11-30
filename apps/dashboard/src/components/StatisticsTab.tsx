@@ -23,6 +23,7 @@ import {
 } from 'recharts'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import { RootState } from '@/features/store'
+import { useFarmCurrency } from '@/hooks/useFarmCurrency'
 import { animalMatchesSearch, normalizeAnimalSearch, valuesMatchSearch } from '@/lib/animal-search'
 import { isAvailableToSale } from '@/lib/animal-utils'
 import { toDate } from '@/lib/dates'
@@ -31,9 +32,6 @@ import { Animal, AnimalType, animal_icon, animals_types_labels } from '@/types/a
 import DataTable, { type ColumnDef } from './DataTable'
 import ModalAnimalDetails from './ModalAnimalDetails'
 import { getTotalAmount, getTotalWeight } from './SaleCard'
-
-const formatPrice = (centavos: number) =>
-  `$${(centavos / 100).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`
 
 const formatWeight = (grams: number) =>
   `${(grams / 1000).toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`
@@ -547,105 +545,111 @@ const chartTooltipStyle = {
   fontSize: '12px',
 }
 
-const SalesLineChart: React.FC<{ data: MonthlySalesPoint[] }> = ({ data }) => (
-  <div className="w-full min-w-0" role="img" aria-label="Ventas mensuales en kilos e ingresos">
-    <div className="h-72 w-full min-w-0">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 10, left: 4, bottom: 4 }}>
-          <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" vertical={false} />
-          <XAxis
-            dataKey="key"
-            tickFormatter={monthKeyLabel}
-            tick={{ fontSize: 11 }}
-            interval={getXAxisInterval(data.length)}
-          />
-          <YAxis
-            yAxisId="kg"
-            width={54}
-            tick={{ fontSize: 11 }}
-            tickFormatter={(value) => `${Number(value).toLocaleString('es-MX')} kg`}
-          />
-          <YAxis
-            yAxisId="amount"
-            orientation="right"
-            width={74}
-            tick={{ fontSize: 11 }}
-            tickFormatter={(value) =>
-              `$${(Number(value) / 100).toLocaleString('es-MX', { maximumFractionDigits: 0 })}`
-            }
-          />
-          <Tooltip
-            labelFormatter={(label) => monthKeyLabel(String(label))}
-            formatter={(value, name) => [
-              name === 'Ingresos' ? formatPrice(Number(value)) : formatWeight(Number(value) * 1000),
-              name,
-            ]}
-            contentStyle={chartTooltipStyle}
-          />
-          <Legend iconType="plainline" />
-          <Line
-            yAxisId="kg"
-            type="monotone"
-            dataKey="kg"
-            name="Kilos vendidos"
-            stroke="#d97706"
-            strokeWidth={3}
-            dot={data.length <= 12 ? { r: 4, fill: '#fff', strokeWidth: 2 } : false}
-            activeDot={{ r: 6 }}
-          />
-          <Line
-            yAxisId="amount"
-            type="monotone"
-            dataKey="amount"
-            name="Ingresos"
-            stroke="#16a34a"
-            strokeWidth={3}
-            dot={data.length <= 12 ? { r: 4, fill: '#fff', strokeWidth: 2 } : false}
-            activeDot={{ r: 6 }}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+const SalesLineChart: React.FC<{ data: MonthlySalesPoint[] }> = ({ data }) => {
+  const { money: formatPrice } = useFarmCurrency()
+  return (
+    <div className="w-full min-w-0" role="img" aria-label="Ventas mensuales en kilos e ingresos">
+      <div className="h-72 w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 8, right: 10, left: 4, bottom: 4 }}>
+            <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" vertical={false} />
+            <XAxis
+              dataKey="key"
+              tickFormatter={monthKeyLabel}
+              tick={{ fontSize: 11 }}
+              interval={getXAxisInterval(data.length)}
+            />
+            <YAxis
+              yAxisId="kg"
+              width={54}
+              tick={{ fontSize: 11 }}
+              tickFormatter={(value) => `${Number(value).toLocaleString('es-MX')} kg`}
+            />
+            <YAxis
+              yAxisId="amount"
+              orientation="right"
+              width={74}
+              tick={{ fontSize: 11 }}
+              tickFormatter={(value) => formatPrice(Number(value))}
+            />
+            <Tooltip
+              labelFormatter={(label) => monthKeyLabel(String(label))}
+              formatter={(value, name) => [
+                name === 'Ingresos'
+                  ? formatPrice(Number(value))
+                  : formatWeight(Number(value) * 1000),
+                name,
+              ]}
+              contentStyle={chartTooltipStyle}
+            />
+            <Legend iconType="plainline" />
+            <Line
+              yAxisId="kg"
+              type="monotone"
+              dataKey="kg"
+              name="Kilos vendidos"
+              stroke="#d97706"
+              strokeWidth={3}
+              dot={data.length <= 12 ? { r: 4, fill: '#fff', strokeWidth: 2 } : false}
+              activeDot={{ r: 6 }}
+            />
+            <Line
+              yAxisId="amount"
+              type="monotone"
+              dataKey="amount"
+              name="Ingresos"
+              stroke="#16a34a"
+              strokeWidth={3}
+              dot={data.length <= 12 ? { r: 4, fill: '#fff', strokeWidth: 2 } : false}
+              activeDot={{ r: 6 }}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
-const PriceLineChart: React.FC<{ data: MonthlySalesPoint[] }> = ({ data }) => (
-  <div className="w-full min-w-0" role="img" aria-label="Precio promedio mensual por kilo">
-    <div className="h-56 w-full min-w-0">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
-          <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" vertical={false} />
-          <XAxis
-            dataKey="key"
-            tickFormatter={monthKeyLabel}
-            tick={{ fontSize: 11 }}
-            interval={getXAxisInterval(data.length)}
-          />
-          <YAxis
-            width={72}
-            tick={{ fontSize: 11 }}
-            tickFormatter={(value) => formatPrice(Number(value))}
-          />
-          <Tooltip
-            labelFormatter={(label) => monthKeyLabel(String(label))}
-            formatter={(value) => [formatPrice(Number(value)), 'Precio por kg']}
-            contentStyle={chartTooltipStyle}
-          />
-          <Line
-            type="monotone"
-            dataKey="pricePerKg"
-            name="Precio por kg"
-            stroke="#7c3aed"
-            strokeWidth={3}
-            dot={data.length <= 12 ? { r: 4, fill: '#fff', strokeWidth: 2 } : false}
-            activeDot={{ r: 6 }}
-            connectNulls={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+const PriceLineChart: React.FC<{ data: MonthlySalesPoint[] }> = ({ data }) => {
+  const { money: formatPrice } = useFarmCurrency()
+  return (
+    <div className="w-full min-w-0" role="img" aria-label="Precio promedio mensual por kilo">
+      <div className="h-56 w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
+            <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" vertical={false} />
+            <XAxis
+              dataKey="key"
+              tickFormatter={monthKeyLabel}
+              tick={{ fontSize: 11 }}
+              interval={getXAxisInterval(data.length)}
+            />
+            <YAxis
+              width={72}
+              tick={{ fontSize: 11 }}
+              tickFormatter={(value) => formatPrice(Number(value))}
+            />
+            <Tooltip
+              labelFormatter={(label) => monthKeyLabel(String(label))}
+              formatter={(value) => [formatPrice(Number(value)), 'Precio por kg']}
+              contentStyle={chartTooltipStyle}
+            />
+            <Line
+              type="monotone"
+              dataKey="pricePerKg"
+              name="Precio por kg"
+              stroke="#7c3aed"
+              strokeWidth={3}
+              dot={data.length <= 12 ? { r: 4, fill: '#fff', strokeWidth: 2 } : false}
+              activeDot={{ r: 6 }}
+              connectNulls={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 const ActivityLineChart: React.FC<{ data: MonthlyActivityPoint[] }> = ({ data }) => (
   <div
@@ -702,6 +706,7 @@ interface StatisticsTabProps {
 }
 
 const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) => {
+  const { money: formatPrice } = useFarmCurrency()
   const [period, setPeriod] = useState<StatisticsPeriod>(6)
   const allAnimals = useSelector((state: RootState) => state.animals.animals)
   const allSales = useSelector((state: RootState) => state.sales.sales)

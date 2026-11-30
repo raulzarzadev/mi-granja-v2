@@ -1,9 +1,11 @@
+import { getFarmCurrency, isFarmCurrency } from '@mi-granja/shared/lib/currency'
 import {
   animal_statuses,
   animals_genders,
   animals_stages,
   animals_types,
 } from '@mi-granja/shared/types/animals'
+import { farm_expense_categories } from '@mi-granja/shared/types/expenses'
 import { Timestamp } from 'firebase/firestore'
 
 export const CURRENT_BACKUP_VERSION = 2
@@ -44,6 +46,7 @@ const KNOWN_DATE_FIELD_NAMES = new Set([
 ])
 
 export interface BackupCounts {
+  expenses?: number
   animals: number
   animalRecords: number
   breedingRecords: number
@@ -62,6 +65,7 @@ export interface BackupMeta {
 }
 
 export interface BackupFile {
+  expenses?: Record<string, unknown>[]
   _meta: BackupMeta
   _types?: Record<string, unknown>
   farm: Record<string, unknown>
@@ -81,6 +85,7 @@ export interface ValidationResult {
 }
 
 export const DATE_FIELDS_BY_COLLECTION: Record<string, string[]> = {
+  expenses: [...KNOWN_DATE_FIELD_NAMES],
   animals: [...KNOWN_DATE_FIELD_NAMES],
   breedingRecords: [...KNOWN_DATE_FIELD_NAMES],
   reminders: [...KNOWN_DATE_FIELD_NAMES],
@@ -90,6 +95,11 @@ export const DATE_FIELDS_BY_COLLECTION: Record<string, string[]> = {
 }
 
 export const BACKUP_TYPE_DESCRIPTIONS: Record<string, unknown> = {
+  expense: {
+    amountCents: 'Centésimas enteras de la moneda configurada en farm.currency',
+    date: 'ISO 8601',
+    animalIds: 'IDs opcionales de animales',
+  },
   version: CURRENT_BACKUP_VERSION,
   unitConvention: {
     weight: 'Todos los pesos se almacenan en gramos.',
@@ -99,7 +109,7 @@ export const BACKUP_TYPE_DESCRIPTIONS: Record<string, unknown> = {
   },
   farm: {
     fields:
-      'id, name, description?, photoURL?, ownerId, location?, productionProfile?, areas?, createdAt, updatedAt',
+      'id, name, description?, photoURL?, ownerId, currency? (ISO 4217; MXN por defecto), location?, productionProfile?, areas?, createdAt, updatedAt',
     restoreProtection:
       'ownerId, colaboradores, estados de eliminación e historiales de respaldo no sobrescriben la granja destino.',
   },
@@ -405,6 +415,7 @@ export function normalizeBackupFile(data: unknown): BackupFile {
   })
 
   const counts: BackupCounts = {
+    expenses: asArray(source.expenses).length,
     animals: normalizedAnimals.length,
     animalRecords: normalizedAnimals.reduce(
       (total, animal) => total + asArray(animal.records).length,
@@ -433,7 +444,10 @@ export function normalizeBackupFile(data: unknown): BackupFile {
     ...(source._types && typeof source._types === 'object'
       ? { _types: asObject(source._types) }
       : {}),
-    farm: asObject(source.farm),
+    farm: {
+      ...asObject(source.farm),
+      currency: getFarmCurrency(asObject(source.farm).currency as string | undefined),
+    },
     animals: normalizedAnimals,
     breedingRecords: asArray(source.breedingRecords),
     reminders: asArray(source.reminders),
@@ -441,6 +455,7 @@ export function normalizeBackupFile(data: unknown): BackupFile {
       (invitation) => !invitation.status || invitation.status === 'pending',
     ),
     sales: asArray(source.sales),
+    expenses: asArray(source.expenses),
   }
 }
 
@@ -450,6 +465,7 @@ const REQUIRED_COLLECTIONS = [
   'reminders',
   'farmInvitations',
   'sales',
+  'expenses',
 ] as const
 
 export function validateBackupFile(data: unknown, currentFarmId: string): ValidationResult {
@@ -476,6 +492,9 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
   if (!source.farm || typeof source.farm !== 'object' || Array.isArray(source.farm)) {
     errors.push('El respaldo no contiene datos válidos de la granja')
   }
+  const farmCurrency = asObject(source.farm).currency
+  if (farmCurrency !== undefined && !isFarmCurrency(farmCurrency))
+    errors.push('La moneda de la granja no es válida.')
   for (const collectionName of REQUIRED_COLLECTIONS) {
     if (!(collectionName in source)) {
       warnings.push(`Colección "${collectionName}" no encontrada; se importará vacía.`)
@@ -631,6 +650,26 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
         true,
       )
     })
+  })
+
+  const expenseIds = new Set<string>()
+  asArray(backup.expenses).forEach((expense, index) => {
+    const label = `Gasto ${index + 1}`
+    if (typeof expense.id !== 'string' || !expense.id || expenseIds.has(expense.id))
+      errors.push(`${label}: id ausente o duplicado`)
+    else expenseIds.add(expense.id)
+    if (!Number.isSafeInteger(expense.amountCents) || Number(expense.amountCents) <= 0)
+      errors.push(`${label}: monto inválido en centavos`)
+    if (!(farm_expense_categories as readonly unknown[]).includes(expense.category))
+      errors.push(`${label}: categoría inválida`)
+    if (typeof expense.concept !== 'string' || !expense.concept.trim())
+      errors.push(`${label}: falta concepto`)
+    for (const field of ['date', 'createdAt', 'updatedAt'])
+      if (dateMillis(expense[field]) === null) errors.push(`${label}: ${field} inválido`)
+    if (Array.isArray(expense.animalIds))
+      expense.animalIds.forEach((id) => {
+        checkAnimalReference(id, `${label}.animalIds`, true)
+      })
   })
 
   return {

@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar'
 import ProfileSection from '@/components/ProfileSection'
 import Tabs from '@/components/Tabs'
 import { RootState } from '@/features/store'
+import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useFarmCRUD } from '@/hooks/useFarmCRUD'
 import { useFixedViewport } from '@/hooks/useFixedViewport'
 import { trackOnboardingCompleted, trackOnboardingStepCompleted } from '@/lib/analytics/track'
@@ -24,6 +25,7 @@ import QuickCreateButton, { SidebarAssistantShortcut } from './QuickCreateButton
  * Muestra resumen del ganado y permite gestionar animales
  */
 const Dashboard: React.FC = () => {
+  const canAccessExpenses = useExpenseAccess()
   const { user } = useSelector((state: RootState) => state.auth)
   const { farms, currentFarm } = useFarmCRUD()
   const fixedViewportStyle = useFixedViewport()
@@ -71,24 +73,33 @@ const Dashboard: React.FC = () => {
       ),
     },
     {
-      label: '📋 Registros',
-      content: <RecordsTab />,
-    },
-    {
       label: '🚜 Granja',
       sidebarItems: {
         labels: [
           '📊 Estadísticas',
           '💲 Ventas',
-          '💰 Gastos',
+          ...(canAccessExpenses ? ['💰 Gastos'] : []),
           '👷 Colaboradores',
           '💾 Respaldos',
           '⚙️ Configuración',
         ],
-        slugs: ['estadisticas', 'ventas', 'gastos', 'colaboradores', 'respaldos', 'configuracion'],
+        slugs: [
+          'estadisticas',
+          'ventas',
+          ...(canAccessExpenses ? ['gastos'] : []),
+          'colaboradores',
+          'respaldos',
+          'configuracion',
+        ],
         paramKey: 'farm-tabs',
       },
       content: <FarmSection />,
+    },
+    {
+      label: '📋 Historial de registros',
+      slug: 'registros',
+      compactOnMobile: true,
+      content: <RecordsTab />,
     },
     {
       label: '👤 Perfil',

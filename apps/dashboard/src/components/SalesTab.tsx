@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import ModalSaleForm from '@/components/ModalSaleForm'
 import SaleCard, { getTotalAmount, getTotalWeight } from '@/components/SaleCard'
+import { useFarmCurrency } from '@/hooks/useFarmCurrency'
 import { useSalesCRUD } from '@/hooks/useSalesCRUD'
 import {
   Sale,
@@ -14,11 +15,6 @@ import {
   sale_status_labels,
   sale_statuses,
 } from '@/types/sales'
-
-const formatPrice = (centavos?: number) => {
-  if (!centavos) return '—'
-  return `$${(centavos / 100).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`
-}
 
 const formatDate = (date?: Date | string) => {
   if (!date) return '—'
@@ -45,6 +41,8 @@ const sort_labels: Record<SortKey, string> = {
 }
 
 const SalesTab: React.FC = () => {
+  const { money } = useFarmCurrency()
+  const formatPrice = (amount?: number) => (amount ? money(amount) : '—')
   const { sales, getFarmSales } = useSalesCRUD()
   const [statusFilter, setStatusFilter] = useState<SaleStatus | ''>('')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('table')

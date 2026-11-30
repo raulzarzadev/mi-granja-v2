@@ -4,6 +4,7 @@ import { animalsReducer } from './animals/animalsSlice'
 import { authReducer } from './auth/authSlice'
 import { billingReducer } from './billing/billingSlice'
 import { breedingReducer } from './breeding/breedingSlice'
+import { expensesReducer } from './expenses/expensesSlice'
 import { farmReducer } from './farm/farmSlice'
 import { notificationPreferencesReducer } from './notifications/notificationPreferencesSlice'
 import { remindersReducer } from './reminders/remindersSlice'
@@ -20,6 +21,7 @@ export const store = configureStore({
     farm: farmReducer,
     notificationPreferences: notificationPreferencesReducer,
     sales: salesReducer,
+    expenses: expensesReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

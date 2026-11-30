@@ -5,6 +5,7 @@ export const FARM_SCOPED_COLLECTIONS = [
   'breedingRecords',
   'reminders',
   'sales',
+  'expenses',
   'recordMovements',
   'animalRecords',
   'farmInvitations',

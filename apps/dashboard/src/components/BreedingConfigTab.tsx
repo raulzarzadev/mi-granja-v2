@@ -1,5 +1,6 @@
 'use client'
 
+import FarmCurrencySettings from '@/components/FarmCurrencySettings'
 import { ANIMAL_BREEDING_CONFIGS } from '@/lib/animalBreedingConfig'
 import { AnimalType, animals_types_labels } from '@/types/animals'
 
@@ -17,6 +18,7 @@ export default function BreedingConfigTab() {
 
   return (
     <div className="space-y-4">
+      <FarmCurrencySettings />
       <div>
         <h3 className="text-sm font-semibold text-gray-700 mb-1">Configuración de razas</h3>
         <p className="text-xs text-gray-500">

@@ -2,12 +2,13 @@
 
 import React, { useState } from 'react'
 import { useAppFeedback } from '@/components/AppFeedbackProvider'
+import ExpensesTab from '@/components/ExpensesTab'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
-import InventoryTab from '@/components/InventoryTab'
 import LoadingSpinner from '@/components/LoadingSpinner'
 import SalesTab from '@/components/SalesTab'
 import StatisticsTab from '@/components/StatisticsTab'
 import Tabs from '@/components/Tabs'
+import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useFarmAreasCRUD } from '@/hooks/useFarmAreasCRUD'
 import { useFarmCRUD } from '@/hooks/useFarmCRUD'
 import { useFarmMembers } from '@/hooks/useFarmMembers'
@@ -29,6 +30,7 @@ type FarmSectionProps = {
 }
 
 const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
+  const canAccessExpenses = useExpenseAccess()
   const { confirmAction, notify } = useAppFeedback()
   const { farms, currentFarm, isLoading: farmsLoading, loadAndSwitchFarm } = useFarmCRUD()
 
@@ -266,7 +268,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
     },
     {
       label: '💰 Gastos',
-      content: <InventoryTab />,
+      content: <ExpensesTab />,
     },
     {
       label: '👷 Colaboradores',
@@ -464,7 +466,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
       label: '⚙️ Configuración',
       content: <BreedingConfigTab />,
     },
-  ]
+  ].filter((tab) => tab.label !== '💰 Gastos' || canAccessExpenses)
 
   return (
     <div className="space-y-6">
