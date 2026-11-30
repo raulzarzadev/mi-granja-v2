@@ -2,7 +2,16 @@
 
 import type { DragEvent, FormEvent, PointerEvent } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { PiCaretRight, PiCheck, PiMapTrifold, PiMinus, PiPlus, PiTable } from 'react-icons/pi'
+import {
+  PiArrowRight,
+  PiCaretRight,
+  PiCheck,
+  PiCheckCircle,
+  PiMapTrifold,
+  PiMinus,
+  PiPlus,
+  PiTable,
+} from 'react-icons/pi'
 import AnimalTag from '@/components/AnimalTag'
 import Button from '@/components/buttons/Button'
 import ButtonConfirm from '@/components/buttons/ButtonConfirm'
@@ -1474,26 +1483,42 @@ export default function FarmMapEditor({
       >
         <div className="space-y-3">
           <p className="text-sm text-gray-600">Selecciona el área de destino.</p>
-          <div className="max-h-[45dvh] space-y-1 overflow-y-auto">
+          <div className="max-h-[45dvh] space-y-3 overflow-y-auto p-1">
             {[{ id: UNASSIGNED_AREA_ID, name: 'Pendientes de asignar' }, ...activeAreas].map(
-              (area) => (
-                <Button
-                  key={area.id}
-                  type="button"
-                  variant="ghost"
-                  color="neutral"
-                  className="min-h-11 w-full justify-start rounded-xl text-left"
-                  disabled={(moveAnimalTarget?.currentAreaId ?? UNASSIGNED_AREA_ID) === area.id}
-                  onClick={() => {
-                    void moveAnimalFromDialog(area.id)
-                  }}
-                >
-                  {area.name}
-                  {(moveAnimalTarget?.currentAreaId ?? UNASSIGNED_AREA_ID) === area.id ? (
-                    <span className="ml-auto text-xs text-gray-500">Actual</span>
-                  ) : null}
-                </Button>
-              ),
+              (area) => {
+                const current = (moveAnimalTarget?.currentAreaId ?? UNASSIGNED_AREA_ID) === area.id
+                return (
+                  <button
+                    key={area.id}
+                    type="button"
+                    aria-label={area.name}
+                    disabled={current}
+                    onClick={() => {
+                      void moveAnimalFromDialog(area.id)
+                    }}
+                    className={`group flex min-h-16 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 motion-reduce:transition-none ${current ? 'cursor-default border-gray-200 bg-gray-50 text-gray-500' : 'cursor-pointer border-gray-300 bg-white text-gray-900 hover:border-green-600 hover:bg-green-50 active:bg-green-100'}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xl ${current ? 'bg-gray-100 text-gray-400' : 'bg-green-50 text-green-800 group-hover:bg-green-100'}`}
+                    >
+                      <EmojiIcon emoji="⛳" />
+                    </span>
+                    <span className="min-w-0 flex-1 text-base font-medium">{area.name}</span>
+                    {current ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 text-sm">
+                        <PiCheckCircle aria-hidden className="text-lg" />
+                        Actual
+                      </span>
+                    ) : (
+                      <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-green-800">
+                        <span className="hidden sm:inline">Mover aquí</span>
+                        <PiArrowRight aria-hidden className="text-xl" />
+                      </span>
+                    )}
+                  </button>
+                )
+              },
             )}
           </div>
           <div className="flex justify-end border-t border-gray-100 pt-3">
