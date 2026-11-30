@@ -31,6 +31,13 @@ service firebase.storage {
       allow delete: if signedIn() && request.auth.uid == userId;
       allow update: if false;
     }
+    // Draft photos for expenses, supplies and equipment. Shared records store download URLs.
+    match /users/{userId}/farm-photos/{file} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if resource == null && signedIn() && request.auth.uid == userId && imageUpload();
+      allow delete: if signedIn() && request.auth.uid == userId;
+      allow update: if false;
+    }
     match /farms/{farmId}/logo/{allPaths=**} {
       allow read: if signedIn() && farmMember(farmId);
       allow write: if signedIn() && farmOwner(farmId) && imageUpload();

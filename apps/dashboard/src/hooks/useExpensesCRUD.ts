@@ -1,27 +1,17 @@
 'use client'
+import { SupplyDomainError } from '@mi-granja/shared/lib/supplies'
 import type { FarmExpense, FarmExpenseInput } from '@mi-granja/shared/types/expenses'
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  onSnapshot,
-  orderBy,
-  query,
-  setDoc,
-  Timestamp,
-  updateDoc,
-  where,
-} from 'firebase/firestore'
+import { collection, onSnapshot, orderBy, query, Timestamp, where } from 'firebase/firestore'
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { setExpenses } from '@/features/expenses/expensesSlice'
 import { serializeObj } from '@/features/libs/serializeObj'
 import type { RootState } from '@/features/store'
 import { useExpenseAccess } from '@/hooks/useExpenseAccess'
-import { toDate, toLocalDateStart } from '@/lib/dates'
+import { toDate } from '@/lib/dates'
 import { validateExpense } from '@/lib/expenses'
 import { db } from '@/lib/firebase'
+import { writeFarmExpense } from '@/lib/supply-transactions'
 
 export function useExpensesCRUD(month = new Date(), subscribe = true) {
   const dispatch = useDispatch()
@@ -81,6 +71,7 @@ export function useExpensesCRUD(month = new Date(), subscribe = true) {
     try {
       await action()
     } catch (error) {
+      if (error instanceof SupplyDomainError) throw error
       console.error('Error guardando gasto', error)
       throw new Error('No se pudo guardar el cambio. Conservamos tus datos para reintentar.')
     } finally {
@@ -88,41 +79,12 @@ export function useExpensesCRUD(month = new Date(), subscribe = true) {
       setSaving(false)
     }
   }
-  const assertOwn = async (id: string) => {
-    const ref = doc(db, 'expenses', id)
-    const snapshot = await getDoc(ref)
-    if (!snapshot.exists() || snapshot.data().farmId !== farm?.id)
-      throw new Error('Gasto no disponible')
-    return ref
-  }
   const save = async (input: FarmExpenseInput, id?: string) => {
     const error = validateExpense(input)
     if (error) throw new Error(error)
-    await mutate(async () => {
-      const payload = {
-        amountCents: input.amountCents,
-        category: input.category,
-        date: Timestamp.fromDate(toLocalDateStart(input.date)),
-        concept: input.concept.trim(),
-        supplier: input.supplier?.trim() || '',
-        notes: input.notes?.trim() || '',
-        animalIds: [...new Set(input.animalIds || [])],
-        updatedAt: Timestamp.now(),
-      }
-      if (id) await updateDoc(await assertOwn(id), payload)
-      else
-        await setDoc(doc(collection(db, 'expenses')), {
-          ...payload,
-          farmId: farm!.id,
-          createdBy: user!.id,
-          createdAt: Timestamp.now(),
-        })
-    })
+    await mutate(() => writeFarmExpense(db, farm!.id, user!.id, input, id))
   }
-  const remove = (id: string) =>
-    mutate(async () => {
-      await deleteDoc(await assertOwn(id))
-    })
+  const remove = (id: string) => mutate(() => writeFarmExpense(db, farm!.id, user!.id, null, id))
   return {
     allowed,
     expenses: allowed && saved?.scope === scope ? saved.items : [],

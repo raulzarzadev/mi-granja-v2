@@ -16,3 +16,15 @@ export function formatFarmMoney(hundredths: number, currency?: string | null): s
     maximumFractionDigits: 2,
   }).format(hundredths / 100)
 }
+
+export function getFarmCurrencySymbol(currency?: string | null): string {
+  return (
+    new Intl.NumberFormat('es-MX', {
+      style: 'currency',
+      currency: getFarmCurrency(currency),
+      currencyDisplay: 'narrowSymbol',
+    })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value || getFarmCurrency(currency)
+  )
+}

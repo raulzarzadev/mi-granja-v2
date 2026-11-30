@@ -164,14 +164,17 @@ export async function compressAnimalPhoto(file: File): Promise<File> {
   }
 }
 
-export async function uploadAnimalPhoto(file: File): Promise<string> {
+async function uploadPhoto(file: File, folder: 'animal-photos' | 'farm-photos'): Promise<string> {
   const userId = auth.currentUser?.uid
   if (!userId) throw new Error('Inicia sesión para subir fotos.')
   const extension = file.type === 'image/webp' ? 'webp' : 'jpg'
-  const target = ref(storage, `users/${userId}/animal-photos/${crypto.randomUUID()}.${extension}`)
+  const target = ref(storage, `users/${userId}/${folder}/${crypto.randomUUID()}.${extension}`)
   await uploadBytes(target, file, {
     contentType: file.type,
     cacheControl: 'public,max-age=31536000,immutable',
   })
   return getDownloadURL(target)
 }
+
+export const uploadAnimalPhoto = (file: File) => uploadPhoto(file, 'animal-photos')
+export const uploadFarmPhoto = (file: File) => uploadPhoto(file, 'farm-photos')

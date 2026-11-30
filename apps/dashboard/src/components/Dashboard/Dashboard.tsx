@@ -78,7 +78,8 @@ const Dashboard: React.FC = () => {
         labels: [
           '📊 Estadísticas',
           '💲 Ventas',
-          ...(canAccessExpenses ? ['💰 Gastos'] : []),
+          '⛳ Áreas',
+          ...(canAccessExpenses ? ['💰 Gastos', '📦 Insumos', '🛠️ Equipamiento'] : []),
           '👷 Colaboradores',
           '💾 Respaldos',
           '⚙️ Configuración',
@@ -86,7 +87,8 @@ const Dashboard: React.FC = () => {
         slugs: [
           'estadisticas',
           'ventas',
-          ...(canAccessExpenses ? ['gastos'] : []),
+          'areas',
+          ...(canAccessExpenses ? ['gastos', 'insumos', 'equipamiento'] : []),
           'colaboradores',
           'respaldos',
           'configuracion',

@@ -29,6 +29,8 @@ import {
   normalizeBackupFile,
   prepareAnimalForRestore,
   prepareBreedingForRestore,
+  remapEquipmentReferences,
+  remapInventoryReferences,
   serializeForBackup,
   stripUndefined,
   ValidationResult,
@@ -160,6 +162,13 @@ export function useBackup() {
       )
       const sales = await fetchFarmCollection('sales', 'ventas', 85)
       const expenses = canAccessExpenses ? await fetchFarmCollection('expenses', 'gastos', 90) : []
+      const equipment = canAccessExpenses
+        ? await fetchFarmCollection('equipment', 'equipamiento', 91)
+        : []
+      const supplies = canAccessExpenses ? await fetchFarmCollection('supplies', 'insumos', 92) : []
+      const supplyMovements = canAccessExpenses
+        ? await fetchFarmCollection('supplyMovements', 'movimientos de insumos', 95)
+        : []
       const animalRecords = animals.reduce(
         (total, animal) => total + (Array.isArray(animal.records) ? animal.records.length : 0),
         0,
@@ -189,6 +198,9 @@ export function useBackup() {
         farmInvitations: serializeForBackup(farmInvitations),
         sales: serializeForBackup(sales),
         expenses: serializeForBackup(expenses),
+        equipment: serializeForBackup(equipment),
+        supplies: serializeForBackup(supplies),
+        supplyMovements: serializeForBackup(supplyMovements),
       })
       const validation = validateBackupFile(backup, currentFarm.id)
       if (!validation.valid || !validation.data) {
@@ -380,8 +392,81 @@ export function useBackup() {
 
         if ((data.expenses?.length || 0) > 0 && !canAccessExpenses)
           throw new Error('Solo el dueño, administradores y gerentes pueden restaurar gastos.')
+        if (
+          ((data.supplies?.length || 0) > 0 || (data.supplyMovements?.length || 0) > 0) &&
+          !canAccessExpenses
+        )
+          throw new Error('No tienes acceso para restaurar insumos.')
+        if ((data.equipment?.length || 0) > 0 && !canAccessExpenses)
+          throw new Error('No tienes acceso para restaurar equipamiento.')
+        const equipmentIdMap = new Map(
+          (data.equipment || []).map((item) => [
+            String(item.id),
+            doc(collection(db, 'equipment')).id,
+          ]),
+        )
+        const supplyIdMap = new Map(
+          (data.supplies || []).map((item) => [
+            String(item.id),
+            doc(collection(db, 'supplies')).id,
+          ]),
+        )
+        const expenseIdMap = new Map(
+          (data.expenses || []).map((item) => [
+            String(item.id),
+            doc(collection(db, 'expenses')).id,
+          ]),
+        )
+        const equipmentWrites: PlannedWrite[] = (data.equipment || []).map((raw) => {
+          const equipment = remapEquipmentReferences(
+            deserializeFromBackup('equipment', raw),
+            'equipment',
+            equipmentIdMap,
+            expenseIdMap,
+          )
+          delete equipment.id
+          equipment.farmId = currentFarm.id
+          equipment.createdBy = user.id
+          return { ref: doc(db, 'equipment', equipmentIdMap.get(String(raw.id))!), data: equipment }
+        })
+        const supplyWrites: PlannedWrite[] = (data.supplies || []).map((raw) => {
+          const supply = deserializeFromBackup('supplies', raw)
+          delete supply.id
+          supply.farmId = currentFarm.id
+          return { ref: doc(db, 'supplies', supplyIdMap.get(String(raw.id))!), data: supply }
+        })
+        const supplyMovementWrites: PlannedWrite[] = (data.supplyMovements || []).map((raw) => {
+          const movement = remapInventoryReferences(
+            deserializeFromBackup('supplyMovements', raw),
+            'movement',
+            supplyIdMap,
+            expenseIdMap,
+          )
+          delete movement.id
+          movement.farmId = currentFarm.id
+          movement.createdBy = user.id
+          return {
+            ref:
+              raw.kind === 'purchase'
+                ? doc(db, 'supplyMovements', `purchase-${movement.expenseId}`)
+                : doc(collection(db, 'supplyMovements')),
+            data: movement,
+          }
+        })
         const expenseWrites: PlannedWrite[] = (data.expenses || []).map((rawExpense) => {
-          const expense = deserializeFromBackup('expenses', rawExpense)
+          const expense = remapInventoryReferences(
+            deserializeFromBackup('expenses', rawExpense),
+            'expense',
+            supplyIdMap,
+            expenseIdMap,
+          )
+          const equipmentLinks = remapEquipmentReferences(
+            expense,
+            'expense',
+            equipmentIdMap,
+            expenseIdMap,
+          )
+          Object.assign(expense, equipmentLinks)
           delete expense.id
           expense.farmId = currentFarm.id
           expense.createdBy = user.id
@@ -389,7 +474,10 @@ export function useBackup() {
             expense.animalIds = expense.animalIds
               .map((id) => remapId(id, animalIdMap))
               .filter(Boolean)
-          return { ref: doc(collection(db, 'expenses')), data: expense }
+          return {
+            ref: doc(db, 'expenses', expenseIdMap.get(String(rawExpense.id))!),
+            data: expense,
+          }
         })
 
         const existingInvitationsSnapshot = await getDocs(
@@ -431,6 +519,9 @@ export function useBackup() {
           ...reminderWrites,
           ...saleWrites,
           ...expenseWrites,
+          ...equipmentWrites,
+          ...supplyWrites,
+          ...supplyMovementWrites,
           ...invitationWrites,
         ]
         setProgress({ phase: 'restore', percent: 20, message: 'Escribiendo datos restaurados...' })
@@ -459,7 +550,9 @@ export function useBackup() {
             'breedingRecords',
             'reminders',
             'sales',
-            ...(canAccessExpenses ? (['expenses'] as const) : []),
+            ...(canAccessExpenses
+              ? (['expenses', 'supplies', 'supplyMovements', 'equipment'] as const)
+              : []),
             'farmInvitations',
           ] as const
           const existingSnapshots = await Promise.all(
@@ -515,6 +608,9 @@ export function useBackup() {
         counts.reminders = reminderWrites.length
         counts.sales = saleWrites.length
         counts.expenses = expenseWrites.length
+        counts.equipment = equipmentWrites.length
+        counts.supplies = supplyWrites.length
+        counts.supplyMovements = supplyMovementWrites.length
         counts.farmInvitations = invitationWrites.length
         setProgress({ phase: 'restore', percent: 100, message: 'Restauración completada' })
         trackBackupRestored({ mode, success: true, error_count: 0 })

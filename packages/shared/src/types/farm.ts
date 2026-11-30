@@ -59,6 +59,10 @@ export interface Farm {
     createdAt: AppDate
     fileName: string
     counts: {
+      expenses?: number
+      equipment?: number
+      supplies?: number
+      supplyMovements?: number
       animals: number
       animalRecords: number
       breedingRecords: number

@@ -177,3 +177,8 @@ interface FarmExpense {
 - Regla exacta sanidad → `medicine`/`vet` (documentarla).
 - Pruebas: unidad de cálculos (total, comparación mensual, dedupe, sanidad masiva),
   componente de pestaña y modal, respaldo ida y vuelta.
+
+
+## Ampliación autorizada 2026-11-30: Insumos
+
+La decisión de mantener todos los detalles solo en Concepto queda reemplazada para Alimento/Medicamentos: producto, cantidad y unidad estructurados permiten medir existencias y consumo general. Compras se vinculan con Gastos y se guardan atómicamente. Entradas sin compra no generan gasto. Especificación implementada en [Inventario de insumos](../../features/supplies.md). El acceso se amplió a gerentes activos por decisión del propietario del 2026-11-30.

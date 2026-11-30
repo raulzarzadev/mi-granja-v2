@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import FarmMapEditor from '@/components/Dashboard/Animals/FarmMapEditor'
 
+const mockCreateArea = jest.fn().mockResolvedValue({ id: 'new-area' })
 const mockUpdateArea = jest.fn().mockResolvedValue(undefined)
 const mockDeleteArea = jest.fn().mockResolvedValue(undefined)
 const mockFarm = { id: 'farm-1', name: 'San Jose 2' }
 jest.mock('@/hooks/useFarmCRUD', () => ({ useFarmCRUD: () => ({ currentFarm: mockFarm }) }))
 jest.mock('@/hooks/useFarmAreasCRUD', () => ({
   useFarmAreasCRUD: () => ({
-    createArea: jest.fn(),
+    createArea: mockCreateArea,
     updateArea: mockUpdateArea,
     deleteArea: mockDeleteArea,
   }),
@@ -315,5 +316,38 @@ it('shows every animal and keeps the expanded area above collapsed labels', () =
   expect(screen.queryByText('+1')).not.toBeInTheDocument()
   expect(Number(open.parentElement!.parentElement!.style.zIndex)).toBeGreaterThan(
     Number(closed.parentElement!.parentElement!.style.zIndex),
+  )
+})
+
+it('crear la primera área abre el formulario aunque la vista inicial sea tabla y persiste al guardar', async () => {
+  render(
+    <FarmMapEditor
+      areas={[]}
+      animalsByArea={new Map()}
+      selectedAnimalId=""
+      savingIds={new Set()}
+      onSelectAnimal={jest.fn()}
+      onMoveAnimal={jest.fn()}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Crear mi primera área' }))
+  const dialog = screen.getByRole('dialog', { name: 'Nueva área' })
+  expect(mockCreateArea).not.toHaveBeenCalled()
+  fireEvent.change(within(dialog).getByLabelText(/Nombre del área/), {
+    target: { value: 'Corral principal' },
+  })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar área' }))
+  await waitFor(() =>
+    expect(mockCreateArea).toHaveBeenCalledWith(
+      'farm-1',
+      expect.objectContaining({
+        name: 'Corral principal',
+        isActive: true,
+        layout: expect.objectContaining({ coordinateSystem: 'normalized' }),
+      }),
+    ),
+  )
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Nueva área' })).not.toBeInTheDocument(),
   )
 })

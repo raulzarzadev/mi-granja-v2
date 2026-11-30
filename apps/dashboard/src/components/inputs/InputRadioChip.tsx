@@ -47,7 +47,7 @@ function InputRadioChip<T extends string>({
           return (
             <label
               key={opt.value}
-              className={`px-3 py-1.5 rounded-full border text-sm transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-full border text-sm transition-colors focus-within:ring-2 focus-within:ring-green-700 focus-within:ring-offset-2 motion-reduce:transition-none ${
                 disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
               } ${
                 selected
@@ -64,7 +64,11 @@ function InputRadioChip<T extends string>({
                 disabled={disabled}
                 className="sr-only"
               />
-              <IconLabel label={opt.label} />
+              <span
+                className={`inline-flex items-center gap-2 ${selected ? 'text-white' : 'text-gray-700'}`}
+              >
+                <IconLabel label={opt.label} />
+              </span>
             </label>
           )
         })}

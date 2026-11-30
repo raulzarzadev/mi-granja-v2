@@ -575,7 +575,10 @@ const COLLECTION_LABELS: Record<string, string> = {
   reminders: 'Recordatorios',
   farmInvitations: 'Invitaciones',
   sales: 'Ventas',
-  expenses: 'Gastos',
+  expenses: 'Gastos (conceptos y montos)',
+  equipment: 'Equipamiento',
+  supplies: 'Insumos',
+  supplyMovements: 'Movimientos de insumos',
 }
 
 const ANIMAL_TYPE_LABELS: Record<string, string> = {
@@ -708,9 +711,25 @@ function ConfirmAnimalsTable({ animals }: { animals: Record<string, unknown>[] }
 function ConfirmOtherCollections({ data, mode }: { data: BackupFile; mode: 'merge' | 'replace' }) {
   const items = [
     {
+      label: 'Equipamiento',
+      count: data.equipment?.length || 0,
+      detail:
+        'Se recuperan fichas y enlaces a compras y reparaciones, con identificadores actualizados.',
+    },
+    {
+      label: 'Insumos',
+      count: data.supplies?.length || 0,
+      detail: 'Se recuperan productos, unidades y existencias verificadas contra sus movimientos.',
+    },
+    {
+      label: 'Movimientos de insumos',
+      count: data.supplyMovements?.length || 0,
+      detail: 'Entradas y consumos conservan sus vínculos con los productos y gastos restaurados.',
+    },
+    {
       label: 'Gastos',
       count: data.expenses?.length || 0,
-      detail: 'Se restaurarán en centavos con referencias actualizadas a sus animales.',
+      detail: 'Se restaurarán con referencias actualizadas a animales y compras de insumos.',
     },
     {
       label: 'Registros reproductivos',

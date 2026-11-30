@@ -2,11 +2,14 @@
 
 import React, { useState } from 'react'
 import { useAppFeedback } from '@/components/AppFeedbackProvider'
+import EquipmentTab from '@/components/EquipmentTab'
 import ExpensesTab from '@/components/ExpensesTab'
+import FarmAreasTab from '@/components/FarmAreasTab'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import LoadingSpinner from '@/components/LoadingSpinner'
 import SalesTab from '@/components/SalesTab'
 import StatisticsTab from '@/components/StatisticsTab'
+import SuppliesTab from '@/components/SuppliesTab'
 import Tabs from '@/components/Tabs'
 import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useFarmAreasCRUD } from '@/hooks/useFarmAreasCRUD'
@@ -266,10 +269,13 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
       label: '💲 Ventas',
       content: <SalesTab />,
     },
+    { label: '⛳ Áreas', content: <FarmAreasTab /> },
     {
       label: '💰 Gastos',
       content: <ExpensesTab />,
     },
+    { label: '📦 Insumos', content: <SuppliesTab /> },
+    { label: '🛠️ Equipamiento', content: <EquipmentTab /> },
     {
       label: '👷 Colaboradores',
       badgeCount: collaboratorStats.pending,
@@ -466,7 +472,10 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
       label: '⚙️ Configuración',
       content: <BreedingConfigTab />,
     },
-  ].filter((tab) => tab.label !== '💰 Gastos' || canAccessExpenses)
+  ].filter(
+    (tab) =>
+      !['💰 Gastos', '📦 Insumos', '🛠️ Equipamiento'].includes(tab.label) || canAccessExpenses,
+  )
 
   return (
     <div className="space-y-6">

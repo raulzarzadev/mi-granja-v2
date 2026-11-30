@@ -950,7 +950,7 @@ export default function FarmMapEditor({
           </p>
           <button
             type="button"
-            onClick={beginCreatePolygon}
+            onClick={openQuickCreate}
             className="mt-7 min-h-14 w-full max-w-xs rounded-2xl bg-green-700 px-6 py-3 text-base font-bold text-white shadow-[0_6px_0_#14532d] transition hover:bg-green-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-300 focus-visible:ring-offset-2"
           >
             Crear mi primera área

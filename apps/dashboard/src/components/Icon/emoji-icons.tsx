@@ -10,7 +10,6 @@ import {
   PiArrowsLeftRight,
   PiBaby,
   PiBandaids,
-  PiBarn,
   PiBell,
   PiBookOpen,
   PiBriefcase,
@@ -95,6 +94,7 @@ import {
   PiSyringe,
   PiTestTube,
   PiToolbox,
+  PiTractor,
   PiTrafficCone,
   PiTrash,
   PiTrendUp,
@@ -209,7 +209,7 @@ export const EMOJI_ICON_GROUPS: Array<{ title: string; items: Array<[string, Ico
   {
     title: 'Granja y cultivos',
     items: [
-      ['🚜', PiBarn],
+      ['🚜', PiTractor],
       ['🌾', PiGrains],
       ['🌿', PiLeaf],
       ['🪴', PiPottedPlant],
@@ -235,6 +235,7 @@ export const EMOJI_ICON_GROUPS: Array<{ title: string; items: Array<[string, Ico
       ['🔧', PiWrench],
       ['🛠️', PiToolbox],
       ['🚛', PiTruck],
+      ['🚚', PiTruck],
       ['👷', Worker],
       ['💼', PiBriefcase],
     ],

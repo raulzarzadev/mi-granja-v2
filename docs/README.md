@@ -26,6 +26,9 @@ Spanish-language farm management app (multi-tenant). Next.js App Router + Fireba
 - [assistant/README.md](./assistant/README.md) — Estrategia, conocimiento actualizado, catálogo de acciones y mantenimiento de flujos
 
 ### Features
+- [features/equipment.md](./features/equipment.md) — Maquinaria, herramientas e infraestructura
+- [features/photos.md](./features/photos.md) — Fotos en gastos, insumos y equipamiento
+- [features/supplies.md](./features/supplies.md) — Existencias de insumos, compras y consumo
 - [features/expenses.md](./features/expenses.md) — Gastos, consolidación mensual y respaldos
 - [features/auth.md](./features/auth.md) — Auth (email/password + magic link) + impersonation
 - [features/permissions.md](./features/permissions.md) — Roles, modules, `hasPermissions`

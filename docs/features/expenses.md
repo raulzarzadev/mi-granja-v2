@@ -29,3 +29,21 @@ Relacionados: [Respaldos](backups.md), [Fechas](dates.md), [Flujos del asistente
 `Farm.currency` configura la moneda ISO 4217 desde Granja → Configuración. MXN es el valor por defecto de granjas y respaldos anteriores. El catálogo se obtiene de Intl.supportedValuesOf('currency'), sin limitarlo a una lista regional. Solo el propietario puede modificarla; los demás la consultan. Gastos, entradas monetarias reutilizables, Ventas y Estadísticas usan el mismo formato con código explícito. Cambiar moneda no convierte valores. El contrato de almacenamiento sigue siendo enteros de centésimas (dos decimales), incluso para monedas con otras convenciones de fracciones. No hay tipos de cambio ni contabilidad multimoneda dentro de una granja.
 
 Los respaldos preservan currency, la validan y muestran la moneda antes de restaurar. Reemplazar aplica la moneda del respaldo; combinar exige la misma moneda para evitar mezclar importes. La suscripción de la plataforma conserva su moneda de facturación independiente.
+
+
+### Concepto según categoría (2026-11-30)
+
+Se mantiene un único texto libre concept. El formulario adapta la ayuda y el ejemplo: sueldos pide persona y periodo; maquinaria máquina comprada; reparaciones máquina y trabajo; alimento/medicamentos nombre y cantidad con unidad; veterinario nombre y razón; transporte/gasolina litros o destino (el monto sigue independiente). Cambiar categoría conserva el texto escrito. No se agregan campos estructurados, cálculos por cantidad ni escrituras del asistente; listado y respaldos conservan el concepto completo.
+
+
+## Compras de insumos (actualización 2026-11-30)
+
+Alimento y Medicamentos separan producto/cantidad/unidad y guardan purchase. La compra genera una entrada vinculada en [Insumos](supplies.md), en la misma transacción. Concepto puede generarse automáticamente; sueldos, maquinaria, reparaciones, veterinario y transporte conservan captura textual simple. Esta decisión reemplaza la simplificación anterior de almacenar solo texto para todos los tipos. Los gastos históricos sin purchase se mantienen sin inventario hasta vincularlos explícitamente.
+
+
+El componente compartido MoneyInput (y MoneyField para react-hook-form) muestra separadores de miles, completa dos decimales al salir y obtiene el símbolo de la moneda configurada con Intl.NumberFormat. Conserva el código ISO como descripción accesible. Solo se formatea la presentación: el formulario conserva un string sin comas y el dominio sigue guardando centésimas enteras.
+
+
+## Equipamiento y fotos (2026-11-30)
+
+La categoría machinery se muestra como Equipamiento. Compras crean fichas vinculadas por equipmentPurchase.equipmentId, mientras reparaciones pueden referenciar repairEquipmentId. Los insumos conservan su flujo de existencias separado. Gastos, insumos y equipos admiten photoUrls (hasta 12 enlaces), preservadas por respaldos. Ver [Equipamiento](equipment.md) y [Fotos](photos.md) para el contrato y las reglas de almacenamiento.

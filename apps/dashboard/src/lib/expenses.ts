@@ -1,3 +1,6 @@
+import { validateEquipmentPurchase } from '@mi-granja/shared/lib/equipment'
+import { validatePhotoUrls } from '@mi-granja/shared/lib/photos'
+import { validateSupplyPurchase } from '@mi-granja/shared/lib/supplies'
 import {
   type FarmExpense,
   type FarmExpenseCategory,
@@ -21,6 +24,19 @@ export function validateExpense(input: FarmExpenseInput): string | null {
   if (!input.concept.trim() || input.concept.length > 200)
     return 'Escribe un concepto de hasta 200 caracteres.'
   if (!farm_expense_categories.includes(input.category)) return 'Selecciona una categoría válida.'
+  const photosError = validatePhotoUrls(input.photoUrls)
+  if (photosError) return photosError
+  if (input.purchase && !['feed', 'medicine'].includes(input.category))
+    return 'Solo alimento y medicamentos pueden ingresar a Insumos.'
+  if (input.equipmentPurchase && input.category !== 'machinery')
+    return 'La compra de equipo debe registrarse como Equipamiento.'
+  if (input.repairEquipmentId && input.category !== 'repairs')
+    return 'Selecciona Reparaciones para vincular un equipo.'
+  if (input.equipmentPurchase) {
+    const error = validateEquipmentPurchase(input.equipmentPurchase)
+    if (error) return error
+  }
+  if (input.purchase) return validateSupplyPurchase(input.purchase)
   return null
 }
 export interface ExpenseRow {

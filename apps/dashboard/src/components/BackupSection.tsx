@@ -46,6 +46,9 @@ function formatCounts(counts: Record<string, number>): string {
   if (counts.breedingRecords) parts.push(`${counts.breedingRecords} reproductivos`)
   if (counts.reminders) parts.push(`${counts.reminders} recordatorios`)
   if (counts.farmInvitations) parts.push(`${counts.farmInvitations} invitaciones`)
+  if (counts.equipment) parts.push(`${counts.equipment} equipos`)
+  if (counts.supplies) parts.push(`${counts.supplies} insumos`)
+  if (counts.supplyMovements) parts.push(`${counts.supplyMovements} movimientos de insumos`)
   if (counts.expenses) parts.push(`${counts.expenses} gastos`)
   if (counts.sales) parts.push(`${counts.sales} ventas`)
   return parts.join(', ') || 'Sin datos'

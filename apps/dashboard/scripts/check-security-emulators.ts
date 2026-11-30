@@ -90,6 +90,19 @@ async function main() {
         contentType: 'text/html',
       }),
     )
+    const farmPhoto = 'users/owner-a/farm-photos/receipt.jpg'
+    await uploadBytes(ref(owner, farmPhoto), image, metadata)
+    await getBytes(ref(owner, farmPhoto))
+    await denied(uploadBytes(ref(other, farmPhoto), image, metadata))
+    await denied(getBytes(ref(other, farmPhoto)))
+    await denied(deleteObject(ref(other, farmPhoto)))
+    await denied(uploadBytes(ref(owner, farmPhoto), image, metadata))
+    await denied(
+      uploadBytes(ref(owner, 'users/owner-a/farm-photos/file.html'), image, {
+        contentType: 'text/html',
+      }),
+    )
+    await deleteObject(ref(owner, farmPhoto))
     const legacyPath = 'animals/animal-a/photos/old.jpg'
     await uploadBytes(ref(owner, legacyPath), image, metadata)
     await getBytes(ref(viewer, legacyPath))

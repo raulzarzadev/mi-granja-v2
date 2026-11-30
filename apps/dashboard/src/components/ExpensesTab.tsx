@@ -1,4 +1,5 @@
 'use client'
+import { formatSupplyQuantity } from '@mi-granja/shared/lib/supplies'
 import {
   type FarmExpense,
   type FarmExpenseCategory,
@@ -93,7 +94,7 @@ export default function ExpensesTab() {
     if (
       !(await confirmAction({
         title: 'Eliminar gasto',
-        message: `¿Eliminar «${expense.concept}» por ${money(expense.amountCents)}? Se quitará de los totales de la granja. Esta acción no se puede deshacer.`,
+        message: `¿Eliminar «${expense.concept}» por ${money(expense.amountCents)}? Se quitará de los totales de la granja. Esta acción no se puede deshacer.${expense.purchase ? ` También se retirará la entrada de ${formatSupplyQuantity(expense.purchase.quantityMilli, expense.purchase.unit)} de ${expense.purchase.name}; se impedirá si ya no hay existencias suficientes.` : ''}${expense.equipmentPurchase ? ' Se conservará la ficha de equipamiento sin esta compra vinculada.' : ''}`,
         confirmLabel: 'Eliminar gasto',
         danger: true,
       }))
@@ -244,6 +245,22 @@ export default function ExpensesTab() {
                         >
                           {row.concept}
                         </button>
+                        {Boolean(row.expense?.photoUrls?.length) && (
+                          <p className="text-xs text-gray-500">
+                            Fotos ({row.expense?.photoUrls?.length})
+                          </p>
+                        )}
+                        {row.expense?.equipmentPurchase && (
+                          <p className="text-xs text-green-700">Compra vinculada a Equipamiento</p>
+                        )}
+                        {row.expense?.repairEquipmentId && (
+                          <p className="text-xs text-green-700">
+                            Reparación vinculada a Equipamiento
+                          </p>
+                        )}
+                        {row.expense?.purchase && (
+                          <p className="text-xs text-green-700">Compra vinculada a Insumos</p>
+                        )}
                       </td>
                       <td className="px-3 py-3">{farm_expense_labels[row.category]}</td>
                       <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums">

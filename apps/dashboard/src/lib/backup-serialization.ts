@@ -1,16 +1,20 @@
 import { getFarmCurrency, isFarmCurrency } from '@mi-granja/shared/lib/currency'
+import { validatePhotoUrls } from '@mi-granja/shared/lib/photos'
 import {
   animal_statuses,
   animals_genders,
   animals_stages,
   animals_types,
 } from '@mi-granja/shared/types/animals'
+import { equipment_kinds, equipment_statuses } from '@mi-granja/shared/types/equipment'
 import { farm_expense_categories } from '@mi-granja/shared/types/expenses'
+import { supply_units } from '@mi-granja/shared/types/supplies'
 import { Timestamp } from 'firebase/firestore'
 
 export const CURRENT_BACKUP_VERSION = 2
 
 const KNOWN_DATE_FIELD_NAMES = new Set([
+  'acquiredAt',
   'createdAt',
   'updatedAt',
   'undoneAt',
@@ -46,6 +50,9 @@ const KNOWN_DATE_FIELD_NAMES = new Set([
 ])
 
 export interface BackupCounts {
+  equipment?: number
+  supplies?: number
+  supplyMovements?: number
   expenses?: number
   animals: number
   animalRecords: number
@@ -65,6 +72,9 @@ export interface BackupMeta {
 }
 
 export interface BackupFile {
+  equipment?: Record<string, unknown>[]
+  supplies?: Record<string, unknown>[]
+  supplyMovements?: Record<string, unknown>[]
   expenses?: Record<string, unknown>[]
   _meta: BackupMeta
   _types?: Record<string, unknown>
@@ -85,6 +95,9 @@ export interface ValidationResult {
 }
 
 export const DATE_FIELDS_BY_COLLECTION: Record<string, string[]> = {
+  equipment: [...KNOWN_DATE_FIELD_NAMES],
+  supplies: [...KNOWN_DATE_FIELD_NAMES],
+  supplyMovements: [...KNOWN_DATE_FIELD_NAMES],
   expenses: [...KNOWN_DATE_FIELD_NAMES],
   animals: [...KNOWN_DATE_FIELD_NAMES],
   breedingRecords: [...KNOWN_DATE_FIELD_NAMES],
@@ -95,7 +108,31 @@ export const DATE_FIELDS_BY_COLLECTION: Record<string, string[]> = {
 }
 
 export const BACKUP_TYPE_DESCRIPTIONS: Record<string, unknown> = {
+  equipment: {
+    photoUrls: 'Hasta 12 enlaces a fotos',
+    fields:
+      'id, farmId, name, kind (machinery|tool|infrastructure), status (active|maintenance|retired), serialNumber, notes, acquiredAt?, purchaseExpenseId?, createdBy, createdAt, updatedAt',
+    purchase:
+      'La compra y ficha se vinculan por ID; reparar referencia repairEquipmentId en el gasto',
+  },
+  supply: {
+    photoUrls: 'Hasta 12 enlaces a fotos',
+    fields:
+      'id, farmId, name, category (feed|medicine|other), unit (kg|L|unidad), stockMilli, createdAt, updatedAt',
+    quantity: 'Milésimas enteras de la unidad base; no mezclar unidades',
+  },
+  supplyMovement: {
+    fields:
+      'id, farmId, supplyId, kind (purchase|entry|consumption), quantityMilli, date, notes, expenseId?, createdBy, createdAt',
+  },
   expense: {
+    photoUrls: 'Hasta 12 enlaces HTTPS a fotos; los archivos no se incrustan en JSON',
+    equipmentPurchase: 'Opcional: { equipmentId }; ficha vinculada a la misma compra',
+    repairEquipmentId: 'Opcional: ID de equipo reparado, solo categoría repairs',
+    purchase:
+      'Opcional: supplyId, name, unit, quantityMilli; movimiento purchase con ID purchase-{expenseId}',
+    concept:
+      'Texto libre: persona, máquina, producto y cantidad, veterinario y razón o litros/destino según categoría',
     amountCents: 'Centésimas enteras de la moneda configurada en farm.currency',
     date: 'ISO 8601',
     animalIds: 'IDs opcionales de animales',
@@ -415,6 +452,9 @@ export function normalizeBackupFile(data: unknown): BackupFile {
   })
 
   const counts: BackupCounts = {
+    equipment: asArray(source.equipment).length,
+    supplies: asArray(source.supplies).length,
+    supplyMovements: asArray(source.supplyMovements).length,
     expenses: asArray(source.expenses).length,
     animals: normalizedAnimals.length,
     animalRecords: normalizedAnimals.reduce(
@@ -455,6 +495,9 @@ export function normalizeBackupFile(data: unknown): BackupFile {
       (invitation) => !invitation.status || invitation.status === 'pending',
     ),
     sales: asArray(source.sales),
+    equipment: asArray(source.equipment),
+    supplies: asArray(source.supplies),
+    supplyMovements: asArray(source.supplyMovements),
     expenses: asArray(source.expenses),
   }
 }
@@ -466,6 +509,9 @@ const REQUIRED_COLLECTIONS = [
   'farmInvitations',
   'sales',
   'expenses',
+  'supplies',
+  'supplyMovements',
+  'equipment',
 ] as const
 
 export function validateBackupFile(data: unknown, currentFarmId: string): ValidationResult {
@@ -652,9 +698,92 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
     })
   })
 
+  const supplyMap = new Map<string, Record<string, unknown>>()
+  for (const [index, supply] of asArray(backup.supplies).entries()) {
+    const label = `Insumo ${index + 1}`
+    const photosError = validatePhotoUrls(supply.photoUrls)
+    if (photosError) errors.push(`${label}: ${photosError}`)
+    if (typeof supply.id !== 'string' || !supply.id || supplyMap.has(supply.id))
+      errors.push(`${label}: id ausente o duplicado`)
+    else supplyMap.set(supply.id, supply)
+    if (typeof supply.name !== 'string' || !supply.name.trim() || supply.name.length > 120)
+      errors.push(`${label}: nombre inválido`)
+    if (!['feed', 'medicine', 'other'].includes(String(supply.category)))
+      errors.push(`${label}: categoría inválida`)
+    if (!(supply_units as readonly unknown[]).includes(supply.unit))
+      errors.push(`${label}: unidad inválida`)
+    if (!Number.isSafeInteger(supply.stockMilli) || Number(supply.stockMilli) < 0)
+      errors.push(`${label}: existencias inválidas`)
+    for (const field of ['createdAt', 'updatedAt'])
+      if (dateMillis(supply[field]) === null) errors.push(`${label}: ${field} inválido`)
+  }
+  const balance = new Map<string, number>()
+  const movementIds = new Set<string>()
+  const purchases = new Map<string, Record<string, unknown>>()
+  for (const [index, movement] of asArray(backup.supplyMovements).entries()) {
+    const label = `Movimiento de insumos ${index + 1}`
+    if (typeof movement.id !== 'string' || !movement.id || movementIds.has(movement.id))
+      errors.push(`${label}: id ausente o duplicado`)
+    else movementIds.add(movement.id)
+    if (typeof movement.supplyId !== 'string' || !supplyMap.has(movement.supplyId))
+      errors.push(`${label}: producto inexistente`)
+    if (!['purchase', 'entry', 'consumption'].includes(String(movement.kind)))
+      errors.push(`${label}: tipo inválido`)
+    if (!Number.isSafeInteger(movement.quantityMilli) || Number(movement.quantityMilli) <= 0)
+      errors.push(`${label}: cantidad inválida`)
+    if (movement.kind === 'purchase') {
+      if (
+        typeof movement.expenseId !== 'string' ||
+        purchases.has(movement.expenseId) ||
+        movement.id !== `purchase-${movement.expenseId}`
+      )
+        errors.push(`${label}: vínculo de compra inválido`)
+      else purchases.set(movement.expenseId, movement)
+    } else if (movement.expenseId !== undefined)
+      errors.push(`${label}: solo las compras vinculan gastos`)
+    const supplyId = String(movement.supplyId)
+    balance.set(
+      supplyId,
+      (balance.get(supplyId) || 0) +
+        Number(movement.quantityMilli) * (movement.kind === 'consumption' ? -1 : 1),
+    )
+    for (const field of ['date', 'createdAt'])
+      if (dateMillis(movement[field]) === null) errors.push(`${label}: ${field} inválido`)
+  }
+  for (const [id, supply] of supplyMap)
+    if (balance.get(id) !== supply.stockMilli && !(supply.stockMilli === 0 && !balance.has(id)))
+      errors.push(`Insumo ${supply.name}: existencias no coinciden con movimientos`)
+  const equipmentMap = new Map<string, Record<string, unknown>>()
+  for (const [index, equipment] of asArray(backup.equipment).entries()) {
+    const label = `Equipo ${index + 1}`
+    const photosError = validatePhotoUrls(equipment.photoUrls)
+    if (photosError) errors.push(`${label}: ${photosError}`)
+    if (typeof equipment.id !== 'string' || !equipment.id || equipmentMap.has(equipment.id))
+      errors.push(`${label}: id ausente o duplicado`)
+    else equipmentMap.set(equipment.id, equipment)
+    if (typeof equipment.name !== 'string' || !equipment.name.trim() || equipment.name.length > 120)
+      errors.push(`${label}: nombre inválido`)
+    if (!(equipment_kinds as readonly unknown[]).includes(equipment.kind))
+      errors.push(`${label}: tipo inválido`)
+    if (!(equipment_statuses as readonly unknown[]).includes(equipment.status))
+      errors.push(`${label}: estado inválido`)
+    if (
+      typeof equipment.serialNumber !== 'string' ||
+      equipment.serialNumber.length > 120 ||
+      typeof equipment.notes !== 'string' ||
+      equipment.notes.length > 2000
+    )
+      errors.push(`${label}: detalles inválidos`)
+    for (const field of ['createdAt', 'updatedAt'])
+      if (dateMillis(equipment[field]) === null) errors.push(`${label}: ${field} inválido`)
+    if (equipment.acquiredAt !== undefined && dateMillis(equipment.acquiredAt) === null)
+      errors.push(`${label}: fecha de adquisición inválida`)
+  }
   const expenseIds = new Set<string>()
   asArray(backup.expenses).forEach((expense, index) => {
     const label = `Gasto ${index + 1}`
+    const photosError = validatePhotoUrls(expense.photoUrls)
+    if (photosError) errors.push(`${label}: ${photosError}`)
     if (typeof expense.id !== 'string' || !expense.id || expenseIds.has(expense.id))
       errors.push(`${label}: id ausente o duplicado`)
     else expenseIds.add(expense.id)
@@ -664,6 +793,41 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
       errors.push(`${label}: categoría inválida`)
     if (typeof expense.concept !== 'string' || !expense.concept.trim())
       errors.push(`${label}: falta concepto`)
+    if (expense.purchase !== undefined) {
+      const purchase = asObject(expense.purchase)
+      const supply = supplyMap.get(String(purchase.supplyId))
+      const movement = purchases.get(String(expense.id))
+      if (
+        !supply ||
+        !movement ||
+        !['feed', 'medicine'].includes(String(expense.category)) ||
+        supply.category !== expense.category ||
+        purchase.name !== supply.name ||
+        purchase.unit !== supply.unit ||
+        movement.supplyId !== purchase.supplyId ||
+        movement.quantityMilli !== purchase.quantityMilli ||
+        !Number.isSafeInteger(purchase.quantityMilli) ||
+        Number(purchase.quantityMilli) <= 0
+      )
+        errors.push(`${label}: entrada de compra incoherente`)
+    } else if (purchases.has(String(expense.id)))
+      errors.push(`${label}: movimiento de compra sin detalle de producto`)
+    if (expense.equipmentPurchase !== undefined) {
+      const equipment = equipmentMap.get(String(asObject(expense.equipmentPurchase).equipmentId))
+      if (
+        !equipment ||
+        expense.category !== 'machinery' ||
+        equipment.purchaseExpenseId !== expense.id
+      )
+        errors.push(`${label}: ficha de equipamiento incoherente`)
+    }
+    if (
+      expense.repairEquipmentId !== undefined &&
+      (typeof expense.repairEquipmentId !== 'string' ||
+        !equipmentMap.has(expense.repairEquipmentId) ||
+        expense.category !== 'repairs')
+    )
+      errors.push(`${label}: equipo reparado inválido`)
     for (const field of ['date', 'createdAt', 'updatedAt'])
       if (dateMillis(expense[field]) === null) errors.push(`${label}: ${field} inválido`)
     if (Array.isArray(expense.animalIds))
@@ -672,6 +836,23 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
       })
   })
 
+  const expenseMap = new Map(
+    asArray(backup.expenses).map((expense) => [String(expense.id), expense]),
+  )
+  for (const [id, equipment] of equipmentMap) {
+    if (equipment.purchaseExpenseId !== undefined) {
+      const expense = expenseMap.get(String(equipment.purchaseExpenseId))
+      if (
+        !expense ||
+        asObject(expense.equipmentPurchase).equipmentId !== id ||
+        expense.category !== 'machinery'
+      )
+        errors.push(`Equipo ${equipment.name}: compra vinculada inexistente o incoherente`)
+    }
+  }
+  for (const expenseId of purchases.keys())
+    if (!expenseIds.has(expenseId)) errors.push('Movimiento de compra sin gasto vinculado')
+
   return {
     valid: errors.length === 0,
     errors,
@@ -679,4 +860,59 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
     preview: errors.length === 0 ? backup._meta : null,
     data: errors.length === 0 ? backup : null,
   }
+}
+
+/** Remap both sides of a purchase link before restoring documents under new IDs. */
+export function remapInventoryReferences(
+  record: Record<string, unknown>,
+  kind: 'expense' | 'movement',
+  supplyIds: Map<string, string>,
+  expenseIds: Map<string, string>,
+): Record<string, unknown> {
+  const mappedSupply = (id: unknown) => {
+    const mapped = supplyIds.get(String(id))
+    if (!mapped) throw new Error('Referencia de insumo no encontrada al restaurar.')
+    return mapped
+  }
+  if (kind === 'expense')
+    return record.purchase
+      ? {
+          ...record,
+          purchase: {
+            ...asObject(record.purchase),
+            supplyId: mappedSupply(asObject(record.purchase).supplyId),
+          },
+        }
+      : { ...record }
+  const movement = { ...record, supplyId: mappedSupply(record.supplyId) }
+  if (record.kind !== 'purchase') return movement
+  const expenseId = expenseIds.get(String(record.expenseId))
+  if (!expenseId) throw new Error('Referencia de gasto no encontrada al restaurar.')
+  return { ...movement, expenseId, id: `purchase-${expenseId}` }
+}
+
+export function remapEquipmentReferences(
+  record: Record<string, unknown>,
+  kind: 'equipment' | 'expense',
+  equipmentIds: Map<string, string>,
+  expenseIds: Map<string, string>,
+): Record<string, unknown> {
+  const mapped = { ...record }
+  const required = (ids: Map<string, string>, id: unknown) => {
+    const value = ids.get(String(id))
+    if (!value) throw new Error('Referencia de equipamiento no encontrada al restaurar.')
+    return value
+  }
+  if (kind === 'equipment') {
+    if (record.purchaseExpenseId !== undefined)
+      mapped.purchaseExpenseId = required(expenseIds, record.purchaseExpenseId)
+  } else {
+    if (record.equipmentPurchase !== undefined)
+      mapped.equipmentPurchase = {
+        equipmentId: required(equipmentIds, asObject(record.equipmentPurchase).equipmentId),
+      }
+    if (record.repairEquipmentId !== undefined)
+      mapped.repairEquipmentId = required(equipmentIds, record.repairEquipmentId)
+  }
+  return mapped
 }
