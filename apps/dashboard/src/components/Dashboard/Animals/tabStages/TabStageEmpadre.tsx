@@ -6,6 +6,7 @@ import BreedingTable from '@/components/BreedingTable'
 import Button from '@/components/buttons/Button'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import ModalOnboarding from '@/components/onboarding/ModalOnboarding'
+import Tabs from '@/components/Tabs'
 import { useUserPreferences } from '@/hooks/useUserPreferences'
 import type { Animal } from '@/types/animals'
 import { type BreedingRecord, finalizeFemaleBreedingOutcomes } from '@/types/breedings'
@@ -131,87 +132,95 @@ export default function TabStageEmpadre({
           </ul>
         </div>
       )}
-      <BreedingTable
-        records={[...orderedBreedings.needPregnancyConfirmation]}
-        animals={animals}
-        onSelect={onSelectRecord}
-        onDelete={async (ids) => {
-          for (const id of ids) await onDeleteRecord(id)
-        }}
-        onConfirmPregnancy={(record) => onConfirmPregnancy?.(record, '')}
-        toolbar={
-          <div className="flex items-center gap-2">
-            {duplicateEmpadreFemales.length > 0 && !showDuplicateWarning && (
-              <button
-                type="button"
-                onClick={() => saveDuplicateWarningPreference(false)}
-                aria-label="Mostrar advertencia de empadres duplicados"
-                title="Mostrar advertencia de empadres duplicados"
-                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-700 transition-colors hover:border-amber-400 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1"
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="h-5 w-5"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="m12 3-9.3 16a1 1 0 0 0 .9 1.5h16.8a1 1 0 0 0 .9-1.5L12 3Z" />
-                  <path d="M12 9v4" />
-                  <path d="M12 17h.01" />
-                </svg>
-              </button>
-            )}
-            <Button
-              size="xs"
-              variant="ghost"
-              color="primary"
-              icon="help"
-              onClick={() => setShowOnboarding(true)}
-              title="Ver guia de primeros pasos"
-            />
-            <Button size="xs" color="success" icon="add" onClick={onNewEmpadre}>
-              Nuevo Empadre
-            </Button>
-          </div>
-        }
-        renderCard={(row) => (
-          <BreedingCard
-            record={row.record}
-            animals={animals}
-            onEdit={onEditRecord}
-            onFinish={finishBreeding}
-            onAddBirth={onAddBirth}
-            onConfirmPregnancy={onConfirmPregnancy}
-            onUnconfirmPregnancy={onUnconfirmPregnancy}
-            onAbort={onAbort}
-            onDelete={(rec) => onDeleteRecord(rec.id)}
-            onRemoveFromBreeding={onRemoveFromBreeding}
-            onDeleteBirth={onDeleteBirth}
-          />
-        )}
-        onFinish={finishBreeding}
+      <Tabs
+        tabsId="breedings-section"
+        tabs={[
+          {
+            label: '🛏️ En curso',
+            badgeCount: orderedBreedings.needPregnancyConfirmation.length,
+            content: (
+              <BreedingTable
+                records={[...orderedBreedings.needPregnancyConfirmation]}
+                animals={animals}
+                onSelect={onSelectRecord}
+                onDelete={async (ids) => {
+                  for (const id of ids) await onDeleteRecord(id)
+                }}
+                onConfirmPregnancy={(record) => onConfirmPregnancy?.(record, '')}
+                toolbar={
+                  <div className="flex items-center gap-2">
+                    {duplicateEmpadreFemales.length > 0 && !showDuplicateWarning && (
+                      <button
+                        type="button"
+                        onClick={() => saveDuplicateWarningPreference(false)}
+                        aria-label="Mostrar advertencia de empadres duplicados"
+                        title="Mostrar advertencia de empadres duplicados"
+                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-700 transition-colors hover:border-amber-400 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="h-5 w-5"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="m12 3-9.3 16a1 1 0 0 0 .9 1.5h16.8a1 1 0 0 0 .9-1.5L12 3Z" />
+                          <path d="M12 9v4" />
+                          <path d="M12 17h.01" />
+                        </svg>
+                      </button>
+                    )}
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      color="primary"
+                      icon="help"
+                      onClick={() => setShowOnboarding(true)}
+                      title="Ver guia de primeros pasos"
+                    />
+                    <Button size="xs" color="success" icon="add" onClick={onNewEmpadre}>
+                      Nuevo Empadre
+                    </Button>
+                  </div>
+                }
+                renderCard={(row) => (
+                  <BreedingCard
+                    record={row.record}
+                    animals={animals}
+                    onEdit={onEditRecord}
+                    onFinish={finishBreeding}
+                    onAddBirth={onAddBirth}
+                    onConfirmPregnancy={onConfirmPregnancy}
+                    onUnconfirmPregnancy={onUnconfirmPregnancy}
+                    onAbort={onAbort}
+                    onDelete={(rec) => onDeleteRecord(rec.id)}
+                    onRemoveFromBreeding={onRemoveFromBreeding}
+                    onDeleteBirth={onDeleteBirth}
+                  />
+                )}
+                onFinish={finishBreeding}
+              />
+            ),
+          },
+          {
+            label: '📋 Terminados',
+            badgeCount: orderedBreedings.terminated.length,
+            content: (
+              <BreedingTable
+                records={orderedBreedings.terminated}
+                animals={animals}
+                onSelect={onSelectRecord}
+                onDelete={async (ids) => {
+                  for (const id of ids) await onDeleteRecord(id)
+                }}
+              />
+            ),
+          },
+        ]}
       />
-      {orderedBreedings.terminated.length > 0 && (
-        <details className="mt-6">
-          <summary className="cursor-pointer text-sm text-gray-500 hover:text-gray-700 flex items-center gap-2 py-2">
-            Empadres terminados ({orderedBreedings.terminated.length})
-          </summary>
-          <div className="mt-2">
-            <BreedingTable
-              records={orderedBreedings.terminated}
-              animals={animals}
-              onSelect={onSelectRecord}
-              onDelete={async (ids) => {
-                for (const id of ids) await onDeleteRecord(id)
-              }}
-            />
-          </div>
-        </details>
-      )}
     </div>
   )
 }

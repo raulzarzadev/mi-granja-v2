@@ -46,8 +46,8 @@ function InvitationConfirmInner() {
   >(null)
 
   // Code input state
-  const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(''))
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([])
+  const [code, setCode] = useState('')
+  const requestInFlight = useRef(false)
 
   // Load invitation data first
   useEffect(() => {
@@ -176,59 +176,29 @@ function InvitationConfirmInner() {
   const invitedEmail = invitation?.email || ''
 
   const handleSendCode = async () => {
-    if (!invitedEmail) return
+    if (!invitedEmail || authLoading || requestInFlight.current) return
+    requestInFlight.current = true
     if (authError) clearError()
-    await sendCode(invitedEmail)
-  }
-
-  const handleCodeChange = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1)
-    const newCode = [...code]
-    newCode[index] = digit
-    setCode(newCode)
-    if (authError) clearError()
-
-    if (digit && index < CODE_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus()
-    }
-
-    const fullCode = newCode.join('')
-    if (fullCode.length === CODE_LENGTH && newCode.every((d) => d !== '')) {
-      handleVerify(fullCode)
+    try {
+      const devCode = await sendCode(invitedEmail)
+      // La API solo devuelve devCode en desarrollo con emuladores.
+      if (devCode && /^[0-9]{6}$/.test(devCode)) setCode(devCode)
+    } finally {
+      requestInFlight.current = false
     }
   }
 
-  const handleCodeKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === 'Backspace' && !code[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus()
+  const handleVerify = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (code.length !== CODE_LENGTH || authLoading || requestInFlight.current) return
+    requestInFlight.current = true
+    try {
+      await verifyCode(invitedEmail, code)
+      // La sesión iniciada continúa con la aceptación de esta invitación.
+    } finally {
+      requestInFlight.current = false
     }
   }
-
-  const handleCodePaste = (e: React.ClipboardEvent) => {
-    e.preventDefault()
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, CODE_LENGTH)
-    if (!pasted.length) return
-    const newCode = [...code]
-    for (let i = 0; i < pasted.length; i++) newCode[i] = pasted[i]
-    setCode(newCode)
-    const nextIndex = Math.min(pasted.length, CODE_LENGTH - 1)
-    inputRefs.current[nextIndex]?.focus()
-    if (pasted.length === CODE_LENGTH) handleVerify(pasted)
-  }
-
-  const handleVerify = async (codeStr?: string) => {
-    const finalCode = codeStr || code.join('')
-    if (finalCode.length !== CODE_LENGTH) return
-    await verifyCode(invitedEmail, finalCode)
-    // user?.id change will trigger the acceptance useEffect
-  }
-
-  // Auto-focus first code input
-  useEffect(() => {
-    if (codeSent) {
-      setTimeout(() => inputRefs.current[0]?.focus(), 100)
-    }
-  }, [codeSent])
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4">
@@ -257,79 +227,67 @@ function InvitationConfirmInner() {
               </div>
             )}
 
-            <p className="text-sm text-gray-600">Ingresa con tu email para aceptar la invitación</p>
+            <p id="invitation-code-hint" className="text-sm text-gray-600">
+              Si ya recibiste tu código por correo, ingrésalo aquí para aceptar la invitación. No
+              necesitas solicitar otro.
+            </p>
 
             {authError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded text-sm">
+              <div
+                role="alert"
+                className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded text-sm"
+              >
                 {authError}
               </div>
             )}
 
-            {/* Step 1: Send code */}
-            {!codeSent && (
+            {codeSent && emailForCode?.toLowerCase() === invitedEmail.toLowerCase() && (
+              <p role="status" className="text-sm text-green-800">
+                Código enviado a {invitedEmail}. Revisa también tu carpeta de spam.
+              </p>
+            )}
+
+            <form onSubmit={handleVerify} className="space-y-4">
+              <label htmlFor="invitation-code" className="block text-sm font-medium text-gray-900">
+                Código de acceso
+              </label>
+              <input
+                id="invitation-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={CODE_LENGTH}
+                required
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))
+                  if (authError) clearError()
+                }}
+                aria-describedby="invitation-code-hint"
+                disabled={authLoading}
+                className="w-full min-h-12 px-3 py-2 text-center font-mono text-2xl tracking-[0.35em] border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 disabled:opacity-50"
+              />
               <button
-                onClick={handleSendCode}
-                disabled={authLoading || !invitedEmail}
-                className="w-full flex justify-center gap-2 py-3 px-4 text-sm font-semibold rounded-md text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 shadow"
+                type="submit"
+                disabled={authLoading || code.length !== CODE_LENGTH}
+                className="w-full min-h-11 cursor-pointer flex justify-center items-center gap-2 py-3 px-4 text-sm font-semibold rounded-md text-white bg-green-600 hover:bg-green-700 focus-visible:ring-2 focus-visible:ring-green-800 disabled:opacity-50 disabled:cursor-not-allowed shadow"
               >
                 {authLoading && <LoadingSpinner size="sm" text="" />}
-                {authLoading ? 'Enviando...' : `Enviar código a ${invitedEmail}`}
+                {authLoading ? 'Procesando...' : 'Verificar código y aceptar invitación'}
               </button>
-            )}
-
-            {/* Step 2: Enter code */}
-            {codeSent && (
-              <div className="space-y-4">
-                <div className="text-center">
-                  <span className="inline-flex items-center gap-2 bg-green-50 border border-green-200 rounded-full px-3 py-1.5 text-sm font-medium text-green-800">
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
-                      <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
-                    </svg>
-                    Código enviado a {emailForCode || invitedEmail}
-                  </span>
-                </div>
-
-                <div className="flex justify-center gap-2" onPaste={handleCodePaste}>
-                  {code.map((digit, i) => (
-                    <input
-                      key={i}
-                      ref={(el) => {
-                        inputRefs.current[i] = el
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleCodeChange(i, e.target.value)}
-                      onKeyDown={(e) => handleCodeKeyDown(i, e)}
-                      disabled={authLoading}
-                      className="w-11 h-13 text-center text-2xl font-bold border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 disabled:opacity-50"
-                    />
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleVerify()}
-                  disabled={authLoading || code.join('').length !== CODE_LENGTH}
-                  className="w-full flex justify-center gap-2 py-2.5 px-4 text-sm font-semibold rounded-md text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 shadow"
-                >
-                  {authLoading && <LoadingSpinner size="sm" text="" />}
-                  {authLoading ? 'Verificando...' : 'Verificar código'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSendCode}
-                  disabled={authLoading}
-                  className="text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50"
-                >
-                  Reenviar código
-                </button>
-              </div>
-            )}
+            </form>
+            <button
+              type="button"
+              onClick={handleSendCode}
+              disabled={authLoading || !invitedEmail}
+              className="min-h-11 cursor-pointer px-3 py-2 text-sm text-blue-700 hover:text-blue-900 focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {codeSent && emailForCode?.toLowerCase() === invitedEmail.toLowerCase()
+                ? 'Reenviar código'
+                : `Enviar código a ${invitedEmail}`}
+            </button>
           </div>
         )}
 

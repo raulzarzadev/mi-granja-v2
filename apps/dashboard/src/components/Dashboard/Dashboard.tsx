@@ -10,7 +10,6 @@ import { RootState } from '@/features/store'
 import { useFarmCRUD } from '@/hooks/useFarmCRUD'
 import { useFixedViewport } from '@/hooks/useFixedViewport'
 import { trackOnboardingCompleted, trackOnboardingStepCompleted } from '@/lib/analytics/track'
-import FarmSwitcherBar from '../FarmSwitcherBar'
 import ModalOnboarding from '../onboarding/ModalOnboarding'
 import ModalWelcomeFarm from '../onboarding/ModalWelcomeFarm'
 import RecordsTab from '../RecordsTab'
@@ -43,6 +42,11 @@ const Dashboard: React.FC = () => {
   const tabs = [
     {
       label: '🛎️ Recordatorios',
+      sidebarItems: {
+        labels: ['📋 Todos', '🤰 Partos', '🍼 Destetes', '⏰ Recordatorios'],
+        slugs: ['todos', 'partos', 'destetes', 'recordatorios'],
+        paramKey: 'reminders-section',
+      },
       compactOnMobile: true,
       mobileOrder: 25,
       content: <RemindersTab />,
@@ -53,6 +57,11 @@ const Dashboard: React.FC = () => {
     },
     {
       label: '🛏️ Empadres',
+      sidebarItems: {
+        labels: ['🛏️ En curso', '📋 Terminados'],
+        slugs: ['en-curso', 'terminados'],
+        paramKey: 'breedings-section',
+      },
       content: (
         <AnimalsSection
           section="breedings"
@@ -67,11 +76,24 @@ const Dashboard: React.FC = () => {
     },
     {
       label: '🚜 Granja',
+      sidebarItems: {
+        labels: [
+          '📊 Estadísticas',
+          '💲 Ventas',
+          '💰 Gastos',
+          '👷 Colaboradores',
+          '💾 Respaldos',
+          '⚙️ Configuración',
+        ],
+        slugs: ['estadisticas', 'ventas', 'gastos', 'colaboradores', 'respaldos', 'configuracion'],
+        paramKey: 'farm-tabs',
+      },
       content: <FarmSection />,
     },
     {
       label: '👤 Perfil',
       hideOnMobile: true,
+      hideInNavigation: true,
       content: <ProfileSection />,
     },
   ]
@@ -86,13 +108,6 @@ const Dashboard: React.FC = () => {
         <Navbar />
 
         <main className="mx-auto w-full min-w-0 max-w-7xl px-2 py-2 min-[360px]:px-4 sm:px-6 lg:px-8">
-          {/* Titulo de la granja + filtro global por tipo */}
-          {currentFarm && (
-            <div className="mb-3">
-              <FarmSwitcherBar />
-            </div>
-          )}
-
           {/* Si no hay granjas, priorizar creacion/seleccion */}
           {farms.length === 0 ? (
             <FarmSection

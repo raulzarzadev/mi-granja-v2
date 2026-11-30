@@ -224,3 +224,25 @@ Admin → Usuarios → Uso de IA y Admin → IA → Consumo por cliente → Ver 
 Cada solicitud de chat válida, autorizada y con cuota reservada persiste únicamente la pregunta actual en `aiChatHistory/{userId}/queries/{reservationId}`, con granja, conversación y fecha del servidor. Después registra respuesta, modelo, proveedor y tokens. No copia el historial recibido del navegador ni guarda credenciales, contexto de la granja o errores internos. Una consulta fallida conserva la pregunta con estado fallido; una interrupción puede dejarla pendiente. Fallar al guardar la pregunta impide llamar al proveedor; fallar al guardar la respuesta se registra en servidor y conserva la pregunta pendiente sin impedir entregar la respuesta al usuario.
 
 La colección está excluida de las reglas generales de acceso de clientes, en producción y emuladores. Solo la API administrativa permite leerla; las escrituras usan Admin SDK. Desplegar las reglas antes de activar el registro en producción. No se importan conversaciones locales anteriores ni se reconstruyen preguntas desde estadísticas. Esta vista es de lectura y no ejecuta propuestas, no sincroniza el chat del usuario ni registra consultas de lectura de aretes.
+
+
+## Selector de granja en navbar
+
+El contexto de granja se selecciona en el lado izquierdo del navbar, junto a la etiqueta «Colaborador: rol». El logo queda centrado en escritorio. En móvil el selector usa una segunda fila compacta para conservar el espacio de las acciones. Se elimina su ubicación anterior encima del contenido. Cambiar de granja conserva la invalidación del contexto y propuestas incompatibles del asistente.
+
+
+Perfil se abre desde «Mi Perfil» en el menú de usuario del navbar (`/?dashboard-main=perfil`). Se oculta de la navegación principal y del lateral, incluidos sus submenús; sus secciones permanecen dentro de la vista Perfil.
+
+
+El menú de usuario muestra nombre y correo en cabecera, con «Ver perfil» enlazando a `/?dashboard-main=perfil`. Sustituye al enlace «Mi Perfil» anterior. El plan y su uso se presentan como una fila compacta con acceso a planes; se conservan las acciones administrativas y cerrar sesión.
+
+
+Recordatorios tiene una sola ubicación: `/?dashboard-main=recordatorios`. «Ver todos» de la campana, correos, push y enlaces del asistente abren esa sección del dashboard. La ruta antigua `/recordatorios` redirige conservando sus parámetros; no renderiza una página independiente.
+
+
+## Submenús persistentes en escritorio
+
+Recordatorios expone Todos, Partos, Destetes y Recordatorios; Empadres expone En curso y Terminados. Los submenús del lateral permanecen visibles al cambiar de sección, incluido Granja y los tipos de Registros ya consultados. Se conserva solo la metadata de navegación de vistas inactivas; el contenido se desmonta y al seleccionar un filtro se activa su sección antes de aplicarlo con el controlador vigente. Las subsecciones con URL se abren directamente por sus parámetros `reminders-section`, `breedings-section` y `farm-tabs`. No cambia permisos ni ejecuta movimientos. En móvil permanecen las pestañas de cada vista.
+
+
+Animales abre Estadísticas por defecto cuando no se indica otra subsección en la URL. Orden: Estadísticas, Todos, Etapas y Áreas. Los enlaces explícitos a las demás subsecciones se conservan.

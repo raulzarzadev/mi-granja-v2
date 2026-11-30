@@ -2,6 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import Tabs, { useSidebarSubItems } from '@/components/Tabs'
 
+jest.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}))
+
 const FilterSection = () => {
   const [type, setType] = useState(0)
   useSidebarSubItems({
@@ -65,10 +69,12 @@ describe('Tabs sidebarOnDesktop', () => {
     expect(sidebarVentas).toHaveAttribute('aria-current', 'page')
   })
 
-  it('quita los sub-tabs al cambiar a un tab sin hijos', () => {
+  it('conserva abiertos los sub-tabs al cambiar a otra sección', () => {
     renderNested()
     act(() => fireEvent.click(screen.getByRole('tab', { name: 'Perfil' })))
-    expect(screen.queryByRole('button', { name: 'Ventas' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ventas' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ventas' }))
+    expect(screen.getByText('Panel ventas')).toBeInTheDocument()
   })
 
   it('muestra sub-items controlados (filtros) y los selecciona', () => {
@@ -114,4 +120,71 @@ describe('Tabs bottomOnMobile', () => {
     expect(screen.getByRole('tab', { name: 'Animales' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Inventario de animales')
   })
+})
+
+it('sincroniza la sección cuando un enlace de Next cambia los parámetros sin popstate', () => {
+  window.history.replaceState({}, '', '/?dashboard-main=empadres')
+  const tabs = [
+    { label: 'Recordatorios', content: <p>Panel recordatorios</p> },
+    { label: 'Empadres', content: <p>Panel empadres</p> },
+  ]
+  const { rerender } = render(<Tabs tabsId="dashboard-main" tabs={tabs} />)
+  expect(screen.getByRole('tab', { name: 'Empadres' })).toHaveAttribute('aria-selected', 'true')
+  window.history.pushState({}, '', '/?dashboard-main=recordatorios')
+  rerender(<Tabs tabsId="dashboard-main" tabs={tabs} />)
+  expect(screen.getByRole('tab', { name: 'Recordatorios' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  expect(screen.getByText('Panel recordatorios')).toBeInTheDocument()
+})
+
+it('abre un filtro controlado de una sección inactiva con su controlador recién montado', () => {
+  window.history.replaceState({}, '', '/')
+  render(
+    <Tabs
+      tabsId="main"
+      sidebarOnDesktop
+      tabs={[
+        { label: 'Registros', content: <FilterSection /> },
+        { label: 'Otra', content: <p>Otra vista</p> },
+      ]}
+    />,
+  )
+  fireEvent.click(screen.getByRole('tab', { name: 'Otra' }))
+  expect(screen.getByRole('button', { name: /Sanidad/ })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Sanidad/ }))
+  expect(screen.getByText('Filtro activo: 1')).toBeInTheDocument()
+})
+
+it('muestra submenús declarados antes de visitar su sección y abre la opción elegida', () => {
+  window.history.replaceState({}, '', '/')
+  render(
+    <Tabs
+      tabsId="main"
+      sidebarOnDesktop
+      tabs={[
+        { label: 'Inicio', content: <p>Inicio</p> },
+        {
+          label: 'Granja',
+          sidebarItems: {
+            labels: ['Resumen', 'Ventas'],
+            slugs: ['resumen', 'ventas'],
+            paramKey: 'farm',
+          },
+          content: (
+            <Tabs
+              tabsId="farm"
+              tabs={[
+                { label: 'Resumen', content: <p>Panel resumen</p> },
+                { label: 'Ventas', content: <p>Panel ventas</p> },
+              ]}
+            />
+          ),
+        },
+      ]}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Ventas' }))
+  expect(screen.getByText('Panel ventas')).toBeInTheDocument()
 })

@@ -45,7 +45,9 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
     hasPermissions,
   } = useFarmMembers(currentFarm?.id)
 
-  const activeColaborators = collaborators.filter((c) => c.isActive)
+  const activeColaborators = collaborators.filter(
+    (c) => c.isActive || c.invitationMeta?.status === 'revoked',
+  )
 
   const [editingCollaborator, setEditingCollaborator] = useState<FarmCollaborator | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
@@ -217,10 +219,10 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
               </div>
               <div className="bg-white rounded-lg shadow p-4 flex items-center gap-3">
                 <span className="text-2xl">
-                  <EmojiIcon emoji="👥" />
+                  <EmojiIcon emoji="👷" />
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-gray-500">Equipo</p>
+                  <p className="text-sm font-medium text-gray-500">Colaboradores</p>
                   <p className="text-xl font-bold text-gray-900">
                     {collaboratorStats.total}
                     {collaboratorStats.pending > 0 && (
@@ -267,12 +269,12 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
       content: <InventoryTab />,
     },
     {
-      label: '👥 Equipo',
+      label: '👷 Colaboradores',
       badgeCount: collaboratorStats.pending,
       content: (
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Equipo de Trabajo</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Colaboradores</h3>
             <ModalInviteCollaborator />
           </div>
           {collaboratorsLoading ? (
@@ -283,7 +285,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
           ) : collaborators.length === 0 && invitations.length === 0 ? (
             <div className="text-center py-6">
               <span className="text-3xl mb-2 block">
-                <EmojiIcon emoji="👥" />
+                <EmojiIcon emoji="👷" />
               </span>
               <p className="text-gray-600 text-sm">
                 Invita colaboradores para gestionar la granja juntos
@@ -370,6 +372,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
                                     await deleteInvitation(invitation.id)
                                   } catch (e) {
                                     console.error(e)
+                                    notify('No se pudo eliminar el acceso. Inténtalo de nuevo.')
                                   }
                                 }
                               }}
@@ -387,7 +390,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
               {activeColaborators.length > 0 && (
                 <div>
                   <h4 className="text-md font-medium text-gray-900 mb-3">
-                    Colaboradores Activos ({activeColaborators.length})
+                    Colaboradores y accesos ({activeColaborators.length})
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {activeColaborators.map((collaborator) => (
@@ -402,8 +405,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
                           if (
                             await confirmAction({
                               title: 'Revocar acceso',
-                              message:
-                                '¿Revocar acceso de este colaborador? Podrás reactivarlo más adelante.',
+                              message: `¿Revocar el acceso de ${collaborator.email || collaborator.userId}? Dejará de tener acceso a la granja. Podrás reactivarlo más adelante.`,
                               confirmLabel: 'Revocar',
                               danger: true,
                             })
@@ -412,6 +414,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
                               await updateCollaborator(id, { isActive: false })
                             } catch (e) {
                               console.error(e)
+                              notify('No se pudo actualizar el acceso. Inténtalo de nuevo.')
                             }
                           }
                         }}
@@ -428,8 +431,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
                                 if (
                                   await confirmAction({
                                     title: 'Eliminar colaborador',
-                                    message:
-                                      '¿Eliminar definitivamente este colaborador? Esto borrará la invitación o registro asociado.',
+                                    message: `¿Eliminar el acceso de ${collaborator.email || collaborator.userId}? Perderá el acceso a la granja y se borrará su invitación. No se elimina su cuenta ni sus registros de trabajo.`,
                                     confirmLabel: 'Eliminar',
                                     danger: true,
                                   })
@@ -438,6 +440,7 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
                                     await deleteInvitation(id)
                                   } catch (e) {
                                     console.error(e)
+                                    notify('No se pudo eliminar el acceso. Inténtalo de nuevo.')
                                   }
                                 }
                               }

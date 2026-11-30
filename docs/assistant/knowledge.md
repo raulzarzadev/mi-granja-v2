@@ -150,3 +150,42 @@ Registrar parto desde Cambio de etapa reutiliza el formulario y movimiento de pa
 
 
 En Cambio de etapa, un animal en empadre debe configurar su monta o salir mediante los flujos compartidos. Sacar al macho o a la última hembra advierte que elimina el empadre completo. No se realiza ningún movimiento al abrir estas acciones.
+
+
+## Gestión de accesos del equipo (2026-11-30)
+
+En Granja → Equipo, el dueño y los colaboradores activos con rol gerente o administrador pueden editar permisos por módulo, revocar, reactivar y eliminar accesos. Los demás roles requieren el permiso correspondiente de `collaborators`. Se respetan los permisos persistidos de cada invitación, incluso una lista vacía; cambiar el rol desde el editor restablece sus valores iniciales. Gerentes y administradores conservan la gestión del equipo. Revocar conserva la invitación para reactivarla; eliminar borra el acceso, sin borrar la cuenta ni los registros de trabajo. Ambas acciones requieren confirmación identificando al colaborador. Los accesos revocados permanecen visibles. Los cambios de estado y los índices de miembros de la granja se guardan en un lote atómico. El asistente usa los permisos persistidos al revalidar operaciones; no administra accesos desde el chat.
+
+
+### Código de acceso desde invitaciones (2026-11-30)
+
+La confirmación de invitación permite escribir un código recibido previamente sin pedir otro, incluso después de recargar o de un límite de reenvíos. Un campo único de seis dígitos admite pegado y autocompletado. Verificar inicia sesión con el correo invitado y continúa la aceptación en la misma página. En desarrollo con emuladores, el `devCode` devuelto por la API se rellena automáticamente; producción sigue requiriendo el código del correo. No cambia la caducidad ni los límites de envío o verificación.
+
+
+La sección de gestión de accesos se llama **Colaboradores** (antes Equipo), con icono de persona con casco. Su navegación y permisos se conservan.
+
+
+El selector de granja usa una sola fila compacta: avatar, nombre, etiqueta «Colaborador: Gerente» (con el rol correspondiente) para quien no es propietario y flecha. El rol específico se mantiene en el desplegable; no cambia los permisos.
+
+
+El selector de granja se ubica a la izquierda del navbar, con «Colaborador: rol». El logo de la granja/app queda centrado en escritorio; las acciones de usuario quedan a la derecha. En móvil, el selector ocupa una segunda fila compacta a la izquierda para evitar solapamientos. Se retira el selector duplicado encima del contenido del dashboard.
+
+
+Perfil se abre desde «Mi Perfil» en el menú de usuario del navbar (`/?dashboard-main=perfil`). Se oculta de la navegación principal y del lateral, incluidos sus submenús; sus secciones permanecen dentro de la vista Perfil.
+
+
+El menú de usuario muestra nombre y correo en cabecera, con «Ver perfil» enlazando a `/?dashboard-main=perfil`. Sustituye al enlace «Mi Perfil» anterior. El plan y su uso se presentan como una fila compacta con acceso a planes; se conservan las acciones administrativas y cerrar sesión.
+
+
+Registros muestra el historial cargado completo, paginado de 20 en 20 y ordenado por creación descendente. No limita implícitamente a la última semana. Los filtros de fecha solo se aplican cuando el usuario los selecciona. Los contadores laterales representan registros por tipo antes de filtros y agrupación masiva.
+
+
+Recordatorios tiene una sola ubicación: `/?dashboard-main=recordatorios`. «Ver todos» de la campana, correos, push y enlaces del asistente abren esa sección del dashboard. La ruta antigua `/recordatorios` redirige conservando sus parámetros; no renderiza una página independiente.
+
+
+## Submenús persistentes en escritorio
+
+Recordatorios expone Todos, Partos, Destetes y Recordatorios; Empadres expone En curso y Terminados. Los submenús del lateral permanecen visibles al cambiar de sección, incluido Granja y los tipos de Registros ya consultados. Se conserva solo la metadata de navegación de vistas inactivas; el contenido se desmonta y al seleccionar un filtro se activa su sección antes de aplicarlo con el controlador vigente. Las subsecciones con URL se abren directamente por sus parámetros `reminders-section`, `breedings-section` y `farm-tabs`. No cambia permisos ni ejecuta movimientos. En móvil permanecen las pestañas de cada vista.
+
+
+Animales abre Estadísticas por defecto cuando no se indica otra subsección en la URL. Orden: Estadísticas, Todos, Etapas y Áreas. Los enlaces explícitos a las demás subsecciones se conservan.

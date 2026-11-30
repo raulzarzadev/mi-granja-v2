@@ -10,6 +10,7 @@ import { RootState } from '@/features/store'
 import { useAuth } from '@/hooks/useAuth'
 import { isUserAdmin } from '@/lib/userUtils'
 import { PlanMenuSection } from './billing/PlanMenuSection'
+import FarmSwitcherBar from './FarmSwitcherBar'
 import { Modal } from './Modal'
 import NotificationsBell from './NotificationsBell'
 import ModalOnboarding from './onboarding/ModalOnboarding'
@@ -52,7 +53,7 @@ const Navbar: React.FC = () => {
   if (user === undefined || isLoading) {
     return (
       <nav className="bg-green-600 text-white shadow-lg animate-pulse">
-        <div className="max-w-7xl mx-auto px-4 @[640px]/navbar:px-6 @[1024px]/navbar:px-8">
+        <div className="max-w-7xl mx-auto px-4 @[640px]/navbar:px-6 @[768px]/navbar:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-4">
               <div className="flex-shrink-0">
@@ -73,42 +74,25 @@ const Navbar: React.FC = () => {
 
   return (
     <nav className="bg-gradient-to-r from-green-700 via-green-600 to-green-700 text-white shadow-lg relative z-50 @container/navbar">
-      <div className="mx-auto w-full min-w-0 max-w-7xl px-2 @[360px]/navbar:px-4 @[640px]/navbar:px-6 @[1024px]/navbar:px-8">
-        <div className="flex h-16 min-w-0 items-center justify-between gap-1 @[360px]/navbar:gap-2">
+      <div className="mx-auto w-full min-w-0 max-w-7xl px-2 @[360px]/navbar:px-4 @[640px]/navbar:px-6 @[768px]/navbar:px-8">
+        <div className="grid min-h-16 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 py-2 @[768px]/navbar:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           {/* Logo */}
-          <div className="hidden min-w-0 items-center @[360px]/navbar:flex @[360px]/navbar:space-x-2 @[640px]/navbar:space-x-4">
+          <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-self-start @[768px]/navbar:col-start-2 @[768px]/navbar:justify-self-center">
             <div className="flex-shrink-0">
               <Link href="/" aria-label="Inicio">
                 <BrandLogo variant="blanco" height={70} width={70} />
               </Link>
             </div>
-
-            {/* Badge de impersonación (desktop) */}
-            {impersonatingUser && originalUser && (
-              <div className="hidden @[768px]/navbar:flex items-center gap-2 bg-yellow-500/90 text-black px-2 py-1 rounded text-[11px] font-medium shadow-sm">
-                <span>
-                  <EmojiIcon emoji="🎭" /> {impersonatingUser.farmName || impersonatingUser.email}
-                </span>
-                <span className="opacity-70">(Admin: {originalUser.email})</span>
-                <button
-                  onClick={stopImpersonation}
-                  className="ml-1 text-xs font-bold hover:text-red-700"
-                  aria-label="Volver a mi cuenta"
-                >
-                  <EmojiIcon emoji="✕" />
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Lado derecho */}
           <div
-            className="ml-auto flex min-w-0 items-center gap-1 @[360px]/navbar:gap-2 @[640px]/navbar:gap-3"
+            className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1 @[360px]/navbar:gap-2 @[640px]/navbar:gap-3 @[768px]/navbar:col-start-3 @[768px]/navbar:justify-end"
             ref={menuRef}
           >
             {/* Impersonación (mobile) */}
             {impersonatingUser && originalUser && (
-              <div className="@[768px]/navbar:hidden flex items-center gap-1 bg-yellow-500 text-black px-2 py-1 rounded text-[10px] font-medium">
+              <div className="flex items-center gap-1 bg-yellow-500 text-black px-2 py-1 rounded text-[10px] font-medium">
                 <span>
                   <EmojiIcon emoji="🎭" /> {impersonatingUser.farmName || impersonatingUser.email}
                 </span>
@@ -191,14 +175,29 @@ const Navbar: React.FC = () => {
                   </button>
                   {menuOpen && (
                     <div
-                      className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-1rem)] origin-top-right divide-y divide-gray-100 rounded-lg bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
+                      className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1rem)] origin-top-right divide-y divide-gray-100 rounded-xl bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
                       role="menu"
                     >
-                      <div className="px-4 py-3 text-sm">
-                        <p className="font-medium text-gray-900 truncate">{user.email}</p>
-                        {user.farmName && (
-                          <p className="text-gray-500 truncate text-xs">{user.farmName}</p>
-                        )}
+                      <div className="px-4 py-4 text-sm">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="truncate text-base font-semibold text-gray-900"
+                              title={user.name || 'Mi cuenta'}
+                            >
+                              {user.name || user.email?.split('@')[0] || 'Mi cuenta'}
+                            </p>
+                            <p className="mt-0.5 break-all text-sm text-gray-600">{user.email}</p>
+                          </div>
+                          <Link
+                            href="/?dashboard-main=perfil"
+                            role="menuitem"
+                            onClick={() => setMenuOpen(false)}
+                            className="-my-2 flex min-h-11 shrink-0 items-center rounded px-1 text-sm font-semibold text-green-800 underline underline-offset-4 hover:text-green-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+                          >
+                            Ver perfil
+                          </Link>
+                        </div>
                         {impersonatingUser && originalUser && (
                           <p className="mt-1 text-xs font-medium text-yellow-700 bg-yellow-100 rounded px-1 py-0.5">
                             <EmojiIcon emoji="🎭" /> Impersonando
@@ -207,16 +206,6 @@ const Navbar: React.FC = () => {
                       </div>
                       <PlanMenuSection onNavigate={() => setMenuOpen(false)} />
                       <div className="py-1" role="none">
-                        <button
-                          className="w-full text-left block px-4 py-2 text-sm text-gray-700 hover:bg-green-50 hover:text-green-700"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false)
-                            window.location.href = '/?dashboard-main=perfil'
-                          }}
-                        >
-                          <EmojiIcon emoji="👤" /> Mi Perfil
-                        </button>
                         <Link
                           href="/"
                           className="block px-4 py-2 text-sm text-gray-700 hover:bg-green-50 hover:text-green-700"
@@ -276,6 +265,11 @@ const Navbar: React.FC = () => {
               </div>
             )}
           </div>
+          {user && (
+            <div className="col-span-2 row-start-2 w-full min-w-0 max-w-sm justify-self-start @[768px]/navbar:col-span-1 @[768px]/navbar:col-start-1 @[768px]/navbar:row-start-1">
+              <FarmSwitcherBar inNavbar />
+            </div>
+          )}
         </div>
 
         {/* Modal Impersonación */}

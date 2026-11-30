@@ -412,3 +412,83 @@ El encabezado individual reutiliza la tarjeta compacta del selector (`AnimalBadg
 ## 2026-11-14 — Acciones de empadre en Cambio de etapa
 
 Se sustituyen destinos genéricos por Configurar monta y Sacar del empadre para animales individuales en empadre, con confirmación y permisos del flujo compartido.
+
+
+## 2026-11-30 — Gestión de permisos del equipo
+
+Se corrige el menú que consultaba miembros sin granja. Gerentes y administradores pueden gestionar accesos; el editor guarda permisos por módulo y la UI respeta los valores persistidos. Revocados visibles para reactivar o eliminar, con confirmaciones y sincronización atómica de membresía. Sin nuevas acciones de asistente.
+
+
+## 2026-11-30 — Código visible en confirmación de invitaciones
+
+El campo de código deja de depender del estado temporal de envío. Permite continuar con un código existente ante recargas o límites de reenvío; usa un campo único accesible y rellena el código devuelto por los emuladores. Mantiene la aceptación después de iniciar sesión y los límites del servidor.
+
+
+## 2026-11-30 — Nombre Colaboradores
+
+Se renombra Equipo a Colaboradores en la navegación de Granja y se usa un icono de persona con casco en sus accesos. Sin cambios de permisos.
+
+
+## 2026-11-30 — Selector de granja compacto
+
+Avatar de 24 px, nombre y etiqueta Colaborador en una sola línea con área táctil mínima de 44 px. Los nombres largos se recortan y conservan el nombre completo en su título. El desplegable conserva los roles específicos.
+
+
+La etiqueta compacta se precisa como «Colaborador: Gerente», mostrando el rol correspondiente de cada usuario.
+
+
+## 2026-11-30 — Selector en navbar
+
+Se traslada el selector de granja al lado izquierdo del navbar y se centra el logo en escritorio. Móvil reserva una fila compacta para el selector; los menús conservan sus acciones.
+
+
+Se ajusta la distribución definitiva: selector a la izquierda, logo centrado y acciones de usuario a la derecha. La variante navbar elimina la contención de ancho intrínseco que colapsaba el selector y reserva ancho disponible para el texto.
+
+
+En móvil se oculta únicamente el prefijo «Colaborador:» del selector; permanecen el icono y el rol (p. ej., Gerente).
+
+
+## 2026-11-30 — Perfil desde menú de usuario
+
+Se retira Perfil y sus submenús del lateral principal, conservando su URL y acceso desde el avatar del navbar. La navegación con flechas omite pestañas ocultas.
+
+
+## 2026-11-30 — Menú de cuenta compacto
+
+Cabecera inspirada en HUAM: nombre, correo y Ver perfil; se elimina el acceso duplicado Mi Perfil. El bloque de plan se convierte en una fila compacta con los datos vigentes de billing.
+
+
+## 2026-11-30 — Historial de registros sin ventana implícita
+
+Se elimina el límite automático de siete días que ocultaba registros ya cargados y mostraba una lista vacía junto a contadores positivos. Se conserva paginación de 20 filas, orden descendente y filtros explícitos de fecha.
+
+
+## 2026-11-30 — Recordatorios unificado en dashboard
+
+Ver todos y las entradas de correo, push y asistente apuntan a la sección Recordatorios del dashboard. La ruta antigua redirige conservando parámetros para evitar vistas duplicadas.
+
+
+## 2026-11-30 — Sincronización de pestañas con enlaces Next
+
+Tabs observa los parámetros del router además de popstate y eventos internos. Ver todos y Ver perfil cambian la sección activa incluso si el dashboard ya está montado. Se sincronizan también los submenús.
+
+
+## 2026-11-30 — Submenús persistentes
+
+Recordatorios y Empadres incorporan subsecciones navegables por URL. El lateral conserva submenús de secciones inactivas sin mantener vistas pesadas montadas y reenvía filtros controlados al controlador recién montado. Granja conserva sus accesos visibles desde el inicio.
+
+
+«Todos» de Recordatorios muestra la suma de partos, destetes y recordatorios pendientes; excluye completados.
+
+
+## 2026-11-30 — Estadísticas primero en Animales
+
+Estadísticas se mueve al primer lugar y se convierte en selección predeterminada de Animales; las URLs explícitas de las otras subsecciones siguen funcionando.
+
+
+## 2026-11-30 — Scroll independiente del lateral
+
+En escritorio el lateral limita su altura al viewport y permite recorrer los submenús mediante scroll propio; contiene el encadenamiento del scroll para no desplazar el contenido derecho al llegar a sus extremos. Móvil conserva su navegación existente.
+
+
+La columna Creado de Registros muestra tiempo relativo y, debajo, fecha y hora local de creación en pequeño. Conserva el orden por el mismo instante.

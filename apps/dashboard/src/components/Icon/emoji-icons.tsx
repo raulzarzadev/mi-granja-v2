@@ -49,7 +49,6 @@ import {
   PiGear,
   PiGrains,
   PiHandHeart,
-  PiHardHat,
   PiHash,
   PiHeart,
   PiHorse,
@@ -125,6 +124,7 @@ import {
   Sheep,
   Steak,
   Woman,
+  Worker,
 } from './farm-icons'
 
 const dot = (colorClass: string, displayName: string): IconType => {
@@ -235,7 +235,7 @@ export const EMOJI_ICON_GROUPS: Array<{ title: string; items: Array<[string, Ico
       ['🔧', PiWrench],
       ['🛠️', PiToolbox],
       ['🚛', PiTruck],
-      ['👷', PiHardHat],
+      ['👷', Worker],
       ['💼', PiBriefcase],
     ],
   },

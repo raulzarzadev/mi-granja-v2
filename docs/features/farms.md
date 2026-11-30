@@ -64,3 +64,19 @@ Icons: ⏳ pendiente, ✅ aceptada. Shows role per farm.
 
 - [features/permissions.md](./permissions.md)
 - [features/billing.md](./billing.md)
+
+
+## Gestión de accesos del equipo (2026-11-30)
+
+En Granja → Equipo, el dueño y los colaboradores activos con rol gerente o administrador pueden editar permisos por módulo, revocar, reactivar y eliminar accesos. Los demás roles requieren el permiso correspondiente de `collaborators`. Se respetan los permisos persistidos de cada invitación, incluso una lista vacía; cambiar el rol desde el editor restablece sus valores iniciales. Gerentes y administradores conservan la gestión del equipo. Revocar conserva la invitación para reactivarla; eliminar borra el acceso, sin borrar la cuenta ni los registros de trabajo. Ambas acciones requieren confirmación identificando al colaborador. Los accesos revocados permanecen visibles. Los cambios de estado y los índices de miembros de la granja se guardan en un lote atómico. El asistente usa los permisos persistidos al revalidar operaciones; no administra accesos desde el chat.
+
+
+### Código de acceso desde invitaciones (2026-11-30)
+
+La confirmación de invitación permite escribir un código recibido previamente sin pedir otro, incluso después de recargar o de un límite de reenvíos. Un campo único de seis dígitos admite pegado y autocompletado. Verificar inicia sesión con el correo invitado y continúa la aceptación en la misma página. En desarrollo con emuladores, el `devCode` devuelto por la API se rellena automáticamente; producción sigue requiriendo el código del correo. No cambia la caducidad ni los límites de envío o verificación.
+
+
+El selector de granja usa una sola fila compacta: avatar, nombre, etiqueta «Colaborador: Gerente» (con el rol correspondiente) para quien no es propietario y flecha. El rol específico se mantiene en el desplegable; no cambia los permisos.
+
+
+El selector de granja se ubica a la izquierda del navbar, con «Colaborador: rol». El logo de la granja/app queda centrado en escritorio; las acciones de usuario quedan a la derecha. En móvil, el selector ocupa una segunda fila compacta a la izquierda para evitar solapamientos. Se retira el selector duplicado encima del contenido del dashboard.

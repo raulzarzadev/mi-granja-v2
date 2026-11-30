@@ -341,3 +341,18 @@ export const FieldFlag = farmIcon(
   </g>,
   'FieldFlag',
 )
+
+/** Colaborador con casco de trabajo, en el estilo regular de Phosphor. */
+export const Worker = farmIcon(
+  <g
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="16"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M72 96V88a56 56 0 0 1 112 0v8M56 96h144M112 32v32M144 32v32" />
+    <path d="M80 96v32a48 48 0 0 0 96 0V96M40 224a88 88 0 0 1 176 0" />
+  </g>,
+  'Worker',
+)

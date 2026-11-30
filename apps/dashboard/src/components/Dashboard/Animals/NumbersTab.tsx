@@ -6,17 +6,19 @@ import {
   animal_stage_config,
 } from '@mi-granja/shared/types/animals'
 import React, { useMemo, useState } from 'react'
+import { PiCirclesFour, PiGenderFemale, PiGenderMale } from 'react-icons/pi'
 import AnimalPrintListModal from '@/components/AnimalPrintListModal'
-import { EmojiIcon, IconLabel } from '@/components/Icon/emoji-icons'
+import { EmojiIcon } from '@/components/Icon/emoji-icons'
+import SegmentedControl, { type SegmentedOption } from '@/components/inputs/SegmentedControl'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
 import { animalAge, isAvailableToSale } from '@/lib/animal-utils'
 
 type GenderFilter = 'todos' | 'macho' | 'hembra'
 
-const GENDER_OPTIONS: { value: GenderFilter; label: string }[] = [
-  { value: 'todos', label: 'Todos' },
-  { value: 'macho', label: 'Machos' },
-  { value: 'hembra', label: 'Hembras' },
+const GENDER_OPTIONS: SegmentedOption<GenderFilter>[] = [
+  { value: 'todos', label: 'Todos', icon: <PiCirclesFour /> },
+  { value: 'macho', label: 'Machos', icon: <PiGenderMale /> },
+  { value: 'hembra', label: 'Hembras', icon: <PiGenderFemale /> },
 ]
 
 const AGE_BUCKETS: { key: string; label: string; min: number; max: number }[] = [
@@ -85,26 +87,12 @@ const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp }) => {
 
   return (
     <div className="mt-2 space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-sm font-medium text-gray-700">Filtrar:</span>
-        {GENDER_OPTIONS.map((opt) => (
-          <label
-            key={opt.value}
-            className="inline-flex items-center gap-1.5 cursor-pointer text-sm"
-          >
-            <input
-              type="radio"
-              name="numbers-gender-filter"
-              checked={gender === opt.value}
-              onChange={() => setGender(opt.value)}
-              className="cursor-pointer"
-            />
-            <span>
-              <IconLabel label={opt.label} />
-            </span>
-          </label>
-        ))}
-      </div>
+      <SegmentedControl
+        label="Filtrar estadísticas por sexo"
+        value={gender}
+        options={GENDER_OPTIONS}
+        onChange={setGender}
+      />
 
       <section className="space-y-3">
         <h3 className="text-lg font-semibold text-gray-900">Etapas</h3>

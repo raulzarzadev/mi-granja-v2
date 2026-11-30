@@ -15,7 +15,11 @@ const reminders = [
   { id: 'r4', title: 'Desparasitar', dueDate: day(-5), completed: true },
 ]
 
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}))
+beforeEach(() => window.history.replaceState({}, '', '/'))
 jest.mock('@/hooks/useReminders', () => ({
   useReminders: () => ({
     reminders,
@@ -77,5 +81,30 @@ it('pone partos y destetes pendientes en su propio grupo', () => {
   expect(groupOf('Partos')).toHaveTextContent('parto 02-R')
   expect(groupOf('Partos')).toHaveTextContent('1 vencido')
   expect(groupOf('Destetes')).toHaveTextContent('destete 05-C')
+  farmTasks.length = 0
+})
+
+it('permite navegar a Partos y Destetes mediante sus pestañas', () => {
+  farmTasks.push(
+    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, daysUntil: -3 },
+    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, daysUntil: 4 },
+  )
+  render(<RemindersTab />)
+  fireEvent.click(screen.getByRole('tab', { name: /Partos/ }))
+  expect(screen.getByText('parto 02-R')).toBeInTheDocument()
+  expect(screen.queryByText('destete 05-C')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: /Destetes/ }))
+  expect(screen.getByText('destete 05-C')).toBeInTheDocument()
+  expect(screen.queryByText('parto 02-R')).not.toBeInTheDocument()
+  farmTasks.length = 0
+})
+
+it('muestra en Todos la suma de partos, destetes y recordatorios pendientes', () => {
+  farmTasks.push(
+    { id: 'p1', kind: 'parto', animal: { animalNumber: '02-R' }, daysUntil: -3 },
+    { id: 'd1', kind: 'destete', animal: { animalNumber: '05-C' }, daysUntil: 4 },
+  )
+  render(<RemindersTab />)
+  expect(screen.getByRole('tab', { name: /Todos/ })).toHaveTextContent('5')
   farmTasks.length = 0
 })

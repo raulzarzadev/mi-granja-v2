@@ -35,23 +35,42 @@ beforeEach(() => {
   mockRecords = [record('Reciente', 1), record('Anterior', 30)]
 })
 
-it('muestra la última semana y permite cargar un período anterior aunque haya semanas vacías', () => {
+it('muestra recientes y antiguos sin un límite de fecha implícito', () => {
   render(<RecordsTab />)
   expect(screen.getByText('Reciente')).toBeInTheDocument()
-  expect(screen.queryByText('Anterior')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Cargar más · registros anteriores/ }))
+  expect(screen.getByText('Anterior')).toBeInTheDocument()
+})
+
+it('muestra el historial aunque no haya registros recientes', () => {
+  mockRecords = [record('Anterior', 30)]
+  render(<RecordsTab />)
   expect(screen.getByText('Anterior')).toBeInTheDocument()
   expect(
-    screen.queryByRole('button', { name: /Cargar más · registros anteriores/ }),
+    screen.queryByText('No se encontraron registros con los filtros aplicados'),
   ).not.toBeInTheDocument()
 })
 
-it('permite cargar anteriores cuando no hay registros recientes', () => {
-  mockRecords = [record('Anterior', 30)]
+it('pagina el historial completo de 20 en 20, ordenado del más reciente al más antiguo', () => {
+  mockRecords = Array.from({ length: 25 }, (_, i) => record(`Registro ${i}`, i + 30))
   render(<RecordsTab />)
-  expect(screen.queryByText('Anterior')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Cargar más · registros anteriores/ }))
-  expect(screen.getByText('Anterior')).toBeInTheDocument()
+  expect(screen.getAllByRole('row')).toHaveLength(21)
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent('Registro 0')
+  expect(screen.queryByText('Registro 24')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Cargar 5 más/ }))
+  expect(screen.getByText('Registro 24')).toBeInTheDocument()
+  expect(screen.getAllByRole('row')).toHaveLength(26)
+})
+
+it('conserva el filtro explícito de fecha', () => {
+  mockParams.set('from', '2000-01-01')
+  mockRecords = [
+    record('Reciente', 1),
+    { ...record('Antiguo', 30), createdAt: new Date('1999-01-01') },
+  ]
+  render(<RecordsTab />)
+  expect(screen.getByText('Reciente')).toBeInTheDocument()
+  expect(screen.queryByText('Antiguo')).not.toBeInTheDocument()
+  mockParams.delete('from')
 })
 
 it('muestra solo los tipos y categorías con registros y conserva los conteos laterales', () => {
@@ -121,4 +140,13 @@ it('no muestra el estado inicial mientras carga', () => {
   mockIsLoading = true
   render(<RecordsTab />)
   expect(screen.queryByText('Agrega tu primer registro')).not.toBeInTheDocument()
+})
+
+it('muestra tiempo relativo y debajo fecha y hora de creación', () => {
+  mockRecords = [{ ...record('Nota con hora', 1), createdAt: new Date(2026, 10, 11, 14, 35) }]
+  render(<RecordsTab />)
+  const exactDate = screen.getByText('11/11/2026 · 14:35')
+  const time = exactDate.closest('time')
+  expect(time).toHaveAttribute('datetime', new Date(2026, 10, 11, 14, 35).toISOString())
+  expect(time).toHaveTextContent(/hace|en /)
 })

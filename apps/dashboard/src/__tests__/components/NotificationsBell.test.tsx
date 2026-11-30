@@ -49,7 +49,10 @@ it('se titula "Notificaciones y recordatorios" y "Ver todos" lleva a la vista co
   expect(
     screen.getByRole('heading', { name: 'Notificaciones y recordatorios' }),
   ).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Ver todos' })).toHaveAttribute('href', '/recordatorios')
+  expect(screen.getByRole('link', { name: 'Ver todos' })).toHaveAttribute(
+    'href',
+    '/?dashboard-main=recordatorios',
+  )
 })
 
 it('cuenta partos y destetes solo si están vencidos y abre cada aviso en un modal', () => {

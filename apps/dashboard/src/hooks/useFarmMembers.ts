@@ -5,7 +5,6 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
-  deleteDoc,
   doc,
   getDocs,
   onSnapshot,
@@ -13,6 +12,7 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
@@ -112,7 +112,7 @@ export const useFarmMembers = (farmId?: string) => {
         userId: resolvedUserId,
         email: i.email,
         role: i.role,
-        permissions: DEFAULT_PERMISSIONS[i.role] as FarmPermission[],
+        permissions: i.permissions ?? (DEFAULT_PERMISSIONS[i.role] as FarmPermission[]),
         isActive: i.status === 'accepted',
         invitedBy: i.invitedBy,
         invitedAt: i.createdAt,
@@ -165,9 +165,10 @@ export const useFarmMembers = (farmId?: string) => {
       // Owner siempre true
       if (currentFarm && user && currentFarm.ownerId === user.id) return true
 
-      // Si el colaborador es admin => true
+      // Gerentes y administradores conservan la gestión del equipo
       const me = collaborators.find((c) => c.userId === user?.id && c.isActive)
-      if (me?.role === 'admin') return true
+      if (module === 'collaborators' && (me?.role === 'admin' || me?.role === 'manager'))
+        return true
 
       const requiredArr = Array.isArray(required) ? required : [required]
       return requiredArr.every((act) =>
@@ -276,21 +277,18 @@ export const useFarmMembers = (farmId?: string) => {
     if (!hasPermissions('collaborators', 'update')) {
       throw new Error('No autorizado para revocar invitaciones')
     }
-    const ref = doc(db, 'farmInvitations', invitationId)
-    await updateDoc(ref, { status: 'revoked', updatedAt: Timestamp.now() })
-    // Quitar de arrays de la granja si estaba aceptada (tiene userId)
-    try {
-      const inv = invitations.find((i) => i.id === invitationId)
-      if (inv?.farmId && (inv as any).userId) {
-        const farmRef = doc(db, 'farms', inv.farmId)
-        await updateDoc(farmRef, {
-          collaboratorsIds: arrayRemove((inv as any).userId),
-          ...(inv.email ? { collaboratorsEmails: arrayRemove(inv.email.toLowerCase()) } : {}),
-        })
-      }
-    } catch (e) {
-      console.warn('No se pudo quitar colaborador de arrays en farm:', e)
-    }
+    const inv = invitations.find((i) => i.id === invitationId && i.farmId === farmId)
+    if (!inv) throw new Error('Invitación no encontrada')
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'farmInvitations', invitationId), {
+      status: 'revoked',
+      updatedAt: Timestamp.now(),
+    })
+    batch.update(doc(db, 'farms', inv.farmId), {
+      ...((inv as any).userId ? { collaboratorsIds: arrayRemove((inv as any).userId) } : {}),
+      collaboratorsEmails: arrayRemove(inv.email.toLowerCase()),
+    })
+    await batch.commit()
     setInvitations((prev) =>
       prev.map((i) =>
         i.id === invitationId ? { ...i, status: 'revoked', updatedAt: new Date() } : i,
@@ -304,20 +302,15 @@ export const useFarmMembers = (farmId?: string) => {
     if (!hasPermissions('collaborators', 'delete')) {
       throw new Error('No autorizado para eliminar invitaciones')
     }
-    // Si estaba aceptada, quitar de arrays
-    try {
-      const inv = invitations.find((i) => i.id === invitationId)
-      if (inv?.farmId && (inv as any).userId) {
-        const farmRef = doc(db, 'farms', inv.farmId)
-        await updateDoc(farmRef, {
-          collaboratorsIds: arrayRemove((inv as any).userId),
-          ...(inv.email ? { collaboratorsEmails: arrayRemove(inv.email.toLowerCase()) } : {}),
-        })
-      }
-    } catch (e) {
-      console.warn('No se pudo limpiar arrays de farm al eliminar invitación:', e)
-    }
-    await deleteDoc(doc(db, 'farmInvitations', invitationId))
+    const inv = invitations.find((i) => i.id === invitationId && i.farmId === farmId)
+    if (!inv) throw new Error('Invitación no encontrada')
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'farms', inv.farmId), {
+      ...((inv as any).userId ? { collaboratorsIds: arrayRemove((inv as any).userId) } : {}),
+      collaboratorsEmails: arrayRemove(inv.email.toLowerCase()),
+    })
+    batch.delete(doc(db, 'farmInvitations', invitationId))
+    await batch.commit()
     setInvitations((prev) => prev.filter((i) => i.id !== invitationId))
   }
 
@@ -328,44 +321,37 @@ export const useFarmMembers = (farmId?: string) => {
       role: FarmCollaborator['role']
       isActive: boolean
       notes: string | null
+      permissions: FarmPermission[]
     }>,
   ) => {
+    if (!hasPermissions('collaborators', 'update')) {
+      throw new Error('No autorizado para editar colaboradores')
+    }
     const inv = invitations.find((i) => i.id === invitationId)
-    if (!inv) throw new Error('Invitación no encontrada')
+    if (!inv || inv.farmId !== farmId) throw new Error('Invitación no encontrada')
 
     const updateData: any = { updatedAt: Timestamp.now() }
-    if (updates.role) updateData.role = updates.role
+    if (updates.role) {
+      updateData.role = updates.role
+      updateData.permissions = updates.permissions ?? DEFAULT_PERMISSIONS[updates.role]
+    }
+    if (updates.permissions) updateData.permissions = updates.permissions
     if ('notes' in updates) updateData.notes = updates.notes
 
     if (typeof updates.isActive === 'boolean') {
       updateData.status = updates.isActive ? 'accepted' : 'revoked'
     }
 
-    await updateDoc(doc(db, 'farmInvitations', invitationId), updateData)
-
-    // Sincronizar arrays en farms si cambia estado activo
-    try {
-      if (typeof updates.isActive === 'boolean') {
-        const farmRef = doc(db, 'farms', inv.farmId)
-        const userId = (inv as any).userId
-        const email = inv.email?.toLowerCase()
-        if (updates.isActive) {
-          // Activado -> accepted
-          await updateDoc(farmRef, {
-            ...(userId ? { collaboratorsIds: arrayUnion(userId) } : {}),
-            ...(email ? { collaboratorsEmails: arrayUnion(email) } : {}),
-          })
-        } else {
-          // Desactivado -> revoked
-          await updateDoc(farmRef, {
-            ...(userId ? { collaboratorsIds: arrayRemove(userId) } : {}),
-            ...(email ? { collaboratorsEmails: arrayRemove(email) } : {}),
-          })
-        }
-      }
-    } catch (e) {
-      console.warn('No se pudo sincronizar arrays de farm tras update colaborador:', e)
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'farmInvitations', invitationId), updateData)
+    if (typeof updates.isActive === 'boolean') {
+      const membership = updates.isActive ? arrayUnion : arrayRemove
+      batch.update(doc(db, 'farms', inv.farmId), {
+        ...((inv as any).userId ? { collaboratorsIds: membership((inv as any).userId) } : {}),
+        collaboratorsEmails: membership(inv.email.toLowerCase()),
+      })
     }
+    await batch.commit()
 
     setInvitations((prev) =>
       prev.map((i) => (i.id === invitationId ? { ...i, ...updateData, updatedAt: new Date() } : i)),

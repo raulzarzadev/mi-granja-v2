@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import React, {
   createContext,
   KeyboardEvent,
@@ -18,11 +19,14 @@ type Tab = {
   content: ReactNode
   badgeCount?: number
   hideOnMobile?: boolean
+  /** Conserva el contenido y su URL, sin mostrar acceso en la navegación. */
+  hideInNavigation?: boolean
   /** Posición en la barra inferior móvil (CSS `order`); por defecto índice × 10 */
   mobileOrder?: number
   /** Letra más chica en la barra inferior móvil, para etiquetas largas */
   compactOnMobile?: boolean
   description?: string
+  sidebarItems?: { labels: string[]; slugs: string[]; paramKey: string }
 }
 
 /** Sub-tabs que un Tabs anidado expone al menú lateral del Tabs padre */
@@ -131,6 +135,7 @@ const Tabs: React.FC<TabsProps> = ({
   // Clases que solo aplican cuando el tab se muestra como menú lateral en escritorio
   const sb = (classes: string) => (sidebarOnDesktop ? classes : '')
   const paramKey = tabsId || 'tab'
+  const navigationQuery = useSearchParams()?.toString() || ''
 
   const slugs = useMemo(
     () => tabs.map((tab, i) => slugify(tab.label) || String(i)),
@@ -210,7 +215,7 @@ const Tabs: React.FC<TabsProps> = ({
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener(TABS_URL_CHANGE, onPopState)
     }
-  }, [resolveTab])
+  }, [resolveTab, navigationQuery])
 
   // Registrar mis tabs en el menú lateral del Tabs padre (si lo hay)
   const registerInParent = useContext(SubTabsContext)
@@ -229,13 +234,30 @@ const Tabs: React.FC<TabsProps> = ({
 
   // Sub-tabs del tab activo, mostrados anidados en el menú lateral
   // Puede haber más de un Tabs hijo (ej. un modal con tabs); se muestra el primero registrado
-  const [subTabsList, setSubTabsList] = useState<Array<{ id: symbol; info: SubTabsInfo }>>([])
-  const subTabs = subTabsList[0]?.info ?? null
-  const registerSubTabs = useCallback((info: SubTabsInfo) => {
-    const id = Symbol('sub-tabs')
-    setSubTabsList((list) => [...list, { id, info }])
-    return () => setSubTabsList((list) => list.filter((entry) => entry.id !== id))
-  }, [])
+  const [subTabsList, setSubTabsList] = useState<
+    Array<{ id: symbol; parent: number; info: SubTabsInfo }>
+  >([])
+  const [cachedSubTabs, setCachedSubTabs] = useState<Record<number, SubTabsInfo>>({})
+  const [pendingSubSelection, setPendingSubSelection] = useState<{
+    parent: number
+    index: number
+  } | null>(null)
+  const subTabs = subTabsList.find((entry) => entry.parent === activeTab)?.info ?? null
+  const registerSubTabs = useCallback(
+    (info: SubTabsInfo) => {
+      const id = Symbol('sub-tabs')
+      setSubTabsList((list) => [...list, { id, parent: activeTab, info }])
+      setCachedSubTabs((cache) => ({ ...cache, [activeTab]: { ...info, onSelect: undefined } }))
+      return () => setSubTabsList((list) => list.filter((entry) => entry.id !== id))
+    },
+    [activeTab],
+  )
+  useEffect(() => {
+    if (!pendingSubSelection || pendingSubSelection.parent !== activeTab || !subTabs) return
+    if (subTabs.onSelect) subTabs.onSelect(pendingSubSelection.index)
+    else if (subTabs.paramKey) setParam(subTabs.paramKey, subTabs.slugs[pendingSubSelection.index])
+    setPendingSubSelection(null)
+  }, [pendingSubSelection, activeTab, subTabs])
   const [activeSubTab, setActiveSubTab] = useState(0)
   useEffect(() => {
     const paramKey = subTabs?.paramKey
@@ -249,7 +271,7 @@ const Tabs: React.FC<TabsProps> = ({
       window.removeEventListener('popstate', sync)
       window.removeEventListener(TABS_URL_CHANGE, sync)
     }
-  }, [subTabs])
+  }, [subTabs, navigationQuery])
 
   const scrollToSection = useCallback((index: number) => {
     const section = sectionRefs.current[index]
@@ -369,12 +391,16 @@ const Tabs: React.FC<TabsProps> = ({
     if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
       if (!sidebarOnDesktop && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return
       e.preventDefault()
+      const navigable = tabs.flatMap((tab, index) => (tab.hideInNavigation ? [] : [index]))
+      if (!navigable.length) return
+      const current = navigable.indexOf(activeTab)
       let next = activeTab
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (activeTab + 1) % tabs.length
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown')
+        next = navigable[(current + 1) % navigable.length]
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')
-        next = (activeTab - 1 + tabs.length) % tabs.length
-      if (e.key === 'Home') next = 0
-      if (e.key === 'End') next = tabs.length - 1
+        next = navigable[(current - 1 + navigable.length) % navigable.length]
+      if (e.key === 'Home') next = navigable[0]
+      if (e.key === 'End') next = navigable[navigable.length - 1]
       changeActiveTab(next)
     }
   }
@@ -385,7 +411,8 @@ const Tabs: React.FC<TabsProps> = ({
       style={
         bottomOnMobile
           ? ({
-              '--mobile-tab-count': tabs.filter((tab) => !tab.hideOnMobile).length,
+              '--mobile-tab-count': tabs.filter((tab) => !tab.hideOnMobile && !tab.hideInNavigation)
+                .length,
             } as React.CSSProperties)
           : undefined
       }
@@ -494,7 +521,7 @@ const Tabs: React.FC<TabsProps> = ({
       <div
         className={`tabs-scrollbar-shell max-w-full overflow-x-hidden ${
           scrollSpy ? 'sticky top-0 z-20 bg-white/95 backdrop-blur' : ''
-        } ${sb('@[768px]/dashboard:sticky @[768px]/dashboard:top-4 @[768px]/dashboard:w-48 @[1024px]/dashboard:w-56 @[768px]/dashboard:shrink-0 @[768px]/dashboard:overflow-visible @[768px]/dashboard:rounded-2xl @[768px]/dashboard:border @[768px]/dashboard:border-gray-200 @[768px]/dashboard:bg-white @[768px]/dashboard:p-2 @[768px]/dashboard:shadow-sm')}`}
+        } ${sb('@[768px]/dashboard:sticky @[768px]/dashboard:top-4 @[768px]/dashboard:w-48 @[1024px]/dashboard:w-56 @[768px]/dashboard:shrink-0 @[768px]/dashboard:min-h-0 @[768px]/dashboard:max-h-[calc(100dvh-2rem)] @[768px]/dashboard:overflow-x-hidden @[768px]/dashboard:overflow-y-auto @[768px]/dashboard:overscroll-y-contain @[768px]/dashboard:[scrollbar-width:thin] @[768px]/dashboard:rounded-2xl @[768px]/dashboard:border @[768px]/dashboard:border-gray-200 @[768px]/dashboard:bg-white @[768px]/dashboard:p-2 @[768px]/dashboard:shadow-sm')}`}
       >
         {sidebarHeader && (
           <div className="mb-2 hidden @[768px]/dashboard:block">{sidebarHeader}</div>
@@ -511,8 +538,13 @@ const Tabs: React.FC<TabsProps> = ({
           onKeyDown={handleKey}
         >
           {tabs.map((tab, index) => {
+            if (tab.hideInNavigation) return null
             const isActive = index === activeTab
-            const showSubTabs = sidebarOnDesktop && isActive && subTabs && subTabs.slugs.length > 1
+            const menu =
+              (isActive ? subTabs : null) ??
+              cachedSubTabs[index] ??
+              (tab.sidebarItems ? ({ ...tab.sidebarItems, badges: [] } as SubTabsInfo) : null)
+            const showSubTabs = sidebarOnDesktop && menu && menu.slugs.length > 1
             return (
               <React.Fragment key={slugs[index]}>
                 <button
@@ -560,23 +592,26 @@ const Tabs: React.FC<TabsProps> = ({
                 </button>
                 {showSubTabs && (
                   <div className="hidden @[768px]/dashboard:flex flex-col gap-0.5 border-l-2 border-green-100 ml-5 pl-2 my-1">
-                    {subTabs.labels.map((label, subIndex) => {
-                      const isSubActive = subIndex === (subTabs.activeIndex ?? activeSubTab)
-                      const badge = subTabs.badges[subIndex]
+                    {menu.labels.map((label, subIndex) => {
+                      const isSubActive =
+                        isActive && subIndex === (menu.activeIndex ?? activeSubTab)
+                      const badge = menu.badges[subIndex]
                       return (
                         <button
-                          key={subTabs.slugs[subIndex]}
+                          key={menu.slugs[subIndex]}
                           type="button"
                           aria-current={isSubActive ? 'page' : undefined}
-                          onClick={() =>
-                            subTabs.onSelect
-                              ? subTabs.onSelect(subIndex)
-                              : subTabs.paramKey &&
-                                setParam(subTabs.paramKey, subTabs.slugs[subIndex])
-                          }
+                          onClick={() => {
+                            if (isActive && menu.onSelect) menu.onSelect(subIndex)
+                            else {
+                              if (menu.paramKey) setParam(menu.paramKey, menu.slugs[subIndex])
+                              else setPendingSubSelection({ parent: index, index: subIndex })
+                              changeActiveTab(index)
+                            }
+                          }}
                           className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
                             isSubActive
-                              ? 'bg-green-100 font-semibold text-green-900'
+                              ? 'bg-green-100 font-semibold text-green-950 ring-1 ring-inset ring-green-500'
                               : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                           }`}
                         >

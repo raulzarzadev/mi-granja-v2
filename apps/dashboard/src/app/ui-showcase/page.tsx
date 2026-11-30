@@ -32,6 +32,7 @@ import {
   ExampleSimpleModal,
 } from '@/components/examples/ModalExamples'
 import QuickCreateDesigns from '@/components/examples/QuickCreateDesigns'
+import SegmentedControlExample from '@/components/examples/SegmentedControlExample'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 
 /**
@@ -55,6 +56,17 @@ export default function UIShowcasePage() {
 
         {/* Grid de componentes */}
         <div className="space-y-4">
+          <details
+            id="selector-segmentado"
+            className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5"
+          >
+            <summary className="cursor-pointer text-lg font-semibold text-gray-900">
+              Selector segmentado con iconos
+            </summary>
+            <div className="mt-5">
+              <SegmentedControlExample />
+            </div>
+          </details>
           <details
             id="boton-crear-ia"
             className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5"

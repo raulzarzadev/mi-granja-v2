@@ -212,7 +212,7 @@ const NotificationsBell: React.FC = () => {
 
           <div className="border-t border-gray-100">
             <Link
-              href="/recordatorios"
+              href="/?dashboard-main=recordatorios"
               onClick={() => setOpen(false)}
               className="block w-full text-center px-4 py-2 text-sm text-green-700 hover:bg-green-50 font-medium"
             >

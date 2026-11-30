@@ -103,7 +103,7 @@ const ModalInviteCollaborator: React.FC<ModalInviteCollaboratorProps> = ({
           <div className="space-y-4 py-4">
             <div className="text-center">
               <span className="text-4xl">
-                <EmojiIcon emoji="👥" />
+                <EmojiIcon emoji="👷" />
               </span>
               <h3 className="text-lg font-semibold text-gray-900 mt-2">
                 No se puede enviar la invitación

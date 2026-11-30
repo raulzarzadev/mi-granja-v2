@@ -25,9 +25,11 @@ export function getRoleLabel(role: string): string {
 
 interface MyRoleProps {
   farm: Farm
+  onDark?: boolean
+  membershipLabel?: boolean
 }
 
-const MyRole: React.FC<MyRoleProps> = ({ farm }) => {
+const MyRole: React.FC<MyRoleProps> = ({ farm, membershipLabel = false, onDark = false }) => {
   const { user } = useSelector((s: RootState) => s.auth)
   const { collaborators } = useFarmMembers(farm.id)
   if (!user) return null
@@ -45,12 +47,18 @@ const MyRole: React.FC<MyRoleProps> = ({ farm }) => {
   if (!role) return null
 
   const { color, icon } = roleConfig[role] || defaultConfig
+  if (membershipLabel && role === 'owner') return null
 
   return (
     <span
-      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[8px] font-medium ${color} `}
+      className={
+        membershipLabel
+          ? `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-xs font-medium ${onDark ? 'bg-black/10 text-white' : 'bg-green-50 text-green-800'}`
+          : `inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[8px] font-medium ${color}`
+      }
     >
-      <EmojiIcon emoji={icon} />
+      <EmojiIcon emoji={membershipLabel ? '👷' : icon} />
+      {membershipLabel && <span className="hidden @[768px]/navbar:inline">Colaborador:</span>}
       {getRoleLabel(role)}
     </span>
   )

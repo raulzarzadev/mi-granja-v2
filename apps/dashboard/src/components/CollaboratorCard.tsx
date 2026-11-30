@@ -25,13 +25,29 @@ const CollaboratorCard: React.FC<CollaboratorCardProps> = ({
   onEdit,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
+  const busyRef = useRef(false)
+  const runAction = async (action: () => void | Promise<void>) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setIsBusy(true)
+    setIsMenuOpen(false)
+    try {
+      await action()
+    } finally {
+      busyRef.current = false
+      setIsBusy(false)
+    }
+  }
   const menuRef = useRef<HTMLDivElement>(null)
 
   const roleInfo = COLLABORATOR_ROLES.find((role) => role.value === collaborator.role)
   const isActive = collaborator.isActive
-  const { hasPermissions } = useFarmMembers()
+  const { hasPermissions } = useFarmMembers(collaborator.farmId)
 
-  const canManageInvite = hasPermissions('invitations', 'update')
+  const canEdit = hasPermissions('collaborators', 'update')
+  const canDelete = hasPermissions('collaborators', 'delete')
+  const canManageInvite = canEdit || canDelete
 
   // Cerrar menú al hacer clic fuera
   useEffect(() => {
@@ -41,12 +57,20 @@ const CollaboratorCard: React.FC<CollaboratorCardProps> = ({
       }
     }
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false)
+        menuRef.current?.querySelector('button')?.focus()
+      }
+    }
     if (isMenuOpen) {
+      document.addEventListener('keydown', handleEscape)
       document.addEventListener('mousedown', handleClickOutside)
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
     }
   }, [isMenuOpen])
 
@@ -71,8 +95,11 @@ const CollaboratorCard: React.FC<CollaboratorCardProps> = ({
         {canManageInvite && (
           <div className="relative" ref={menuRef}>
             <button
+              disabled={isBusy}
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="p-1 hover:bg-gray-100 rounded-full transition-colors"
+              className="min-h-11 min-w-11 cursor-pointer hover:bg-gray-100 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-green-600"
+              aria-label={`Opciones de ${collaborator.email || collaborator.userId}`}
+              aria-expanded={isMenuOpen}
               title="Opciones"
             >
               <svg className="w-5 h-5 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
@@ -86,13 +113,12 @@ const CollaboratorCard: React.FC<CollaboratorCardProps> = ({
             {isMenuOpen && (
               <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-gray-200 z-10">
                 <div className="py-1">
-                  {onEdit && (
+                  {canEdit && onEdit && (
                     <button
                       onClick={() => {
-                        onEdit(collaborator)
-                        setIsMenuOpen(false)
+                        void runAction(() => onEdit(collaborator))
                       }}
-                      className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2"
+                      className="w-full text-left min-h-11 cursor-pointer px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2"
                     >
                       <svg
                         className="w-4 h-4"
@@ -107,17 +133,16 @@ const CollaboratorCard: React.FC<CollaboratorCardProps> = ({
                           d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
                         />
                       </svg>
-                      Editar
+                      Editar permisos
                     </button>
                   )}
 
-                  {isActive && onRevoke && (
+                  {canEdit && isActive && onRevoke && (
                     <button
                       onClick={() => {
-                        onRevoke(collaborator.id)
-                        setIsMenuOpen(false)
+                        void runAction(() => onRevoke(collaborator.id))
                       }}
-                      className="w-full text-left px-4 py-2 text-sm text-amber-700 hover:bg-amber-50 flex items-center gap-2"
+                      className="w-full text-left min-h-11 cursor-pointer px-4 py-2 text-sm text-amber-700 hover:bg-amber-50 flex items-center gap-2"
                     >
                       <svg
                         className="w-4 h-4"
@@ -136,13 +161,12 @@ const CollaboratorCard: React.FC<CollaboratorCardProps> = ({
                     </button>
                   )}
 
-                  {!isActive && onReactivate && (
+                  {canEdit && !isActive && onReactivate && (
                     <button
                       onClick={() => {
-                        onReactivate(collaborator.id)
-                        setIsMenuOpen(false)
+                        void runAction(() => onReactivate(collaborator.id))
                       }}
-                      className="w-full text-left px-4 py-2 text-sm text-green-700 hover:bg-green-50 flex items-center gap-2"
+                      className="w-full text-left min-h-11 cursor-pointer px-4 py-2 text-sm text-green-700 hover:bg-green-50 flex items-center gap-2"
                     >
                       <svg
                         className="w-4 h-4"
@@ -161,15 +185,14 @@ const CollaboratorCard: React.FC<CollaboratorCardProps> = ({
                     </button>
                   )}
 
-                  {onDelete && (
+                  {canDelete && onDelete && (
                     <>
                       <div className="border-t border-gray-200 my-1" />
                       <button
                         onClick={() => {
-                          onDelete(collaborator.id)
-                          setIsMenuOpen(false)
+                          void runAction(() => onDelete(collaborator.id))
                         }}
-                        className="w-full text-left px-4 py-2 text-sm text-red-700 hover:bg-red-50 flex items-center gap-2"
+                        className="w-full text-left min-h-11 cursor-pointer px-4 py-2 text-sm text-red-700 hover:bg-red-50 flex items-center gap-2"
                       >
                         <svg
                           className="w-4 h-4"

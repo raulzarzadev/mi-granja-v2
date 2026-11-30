@@ -1,8 +1,8 @@
 'use client'
 
-import { format } from 'date-fns'
+import { format, formatDistanceToNow } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import FirstRecordEmptyState from '@/components/FirstRecordEmptyState'
 import { EmojiIcon, IconLabel } from '@/components/Icon/emoji-icons'
@@ -66,7 +66,6 @@ const SortIcon: React.FC<{ active: boolean; dir: SortDir }> = ({ active, dir }) 
 
 const RecordsTab: React.FC = () => {
   const { animals, isLoading } = useAnimalCRUD()
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -87,26 +86,20 @@ const RecordsTab: React.FC = () => {
     const outside = (event: PointerEvent) => {
       if (!chipsRef.current?.contains(event.target as Node)) setOpenChip(null)
     }
-    const escape = (event: KeyboardEvent) => {
+    const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpenChip(null)
     }
     document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', escape)
+    document.addEventListener('keydown', handleEscape)
     return () => {
       document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', escape)
+      document.removeEventListener('keydown', handleEscape)
     }
   }, [openChip])
 
   const [sortKey, setSortKey] = useState<SortKey>('date')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [historyFrom, setHistoryFrom] = useState(() => {
-    const date = new Date()
-    date.setHours(0, 0, 0, 0)
-    date.setDate(date.getDate() - 6)
-    return date.getTime()
-  })
   const [detailRecord, setDetailRecord] = useState<TableRow | null>(null)
 
   // ─── URL sync ───
@@ -286,30 +279,8 @@ const RecordsTab: React.FC = () => {
     }
   }
 
-  const customDateRange = Boolean(filters.dateFrom || filters.dateTo)
-  const periodRows = useMemo(
-    () =>
-      groupedRows.filter(
-        (row) => customDateRange || getRecordCreationDate(row).getTime() >= historyFrom,
-      ),
-    [groupedRows, customDateRange, historyFrom],
-  )
-  const hasOlderRecords =
-    !customDateRange &&
-    groupedRows.some((row) => getRecordCreationDate(row).getTime() < historyFrom)
-  const loadOlderRecords = () => {
-    const olderDates = groupedRows
-      .map((row) => getRecordCreationDate(row).getTime())
-      .filter((date) => date < historyFrom)
-    const next = new Date(Math.max(...olderDates))
-    next.setHours(0, 0, 0, 0)
-    next.setDate(next.getDate() - 6)
-    setHistoryFrom(next.getTime())
-    setVisibleCount((count) => Math.max(count, periodRows.length) + PAGE_SIZE)
-  }
-
   const sortedRows = useMemo(() => {
-    const rows = [...periodRows]
+    const rows = [...groupedRows]
     const dir = sortDir === 'asc' ? 1 : -1
 
     rows.sort((a, b) => {
@@ -351,7 +322,7 @@ const RecordsTab: React.FC = () => {
     })
 
     return rows
-  }, [periodRows, sortKey, sortDir])
+  }, [groupedRows, sortKey, sortDir])
 
   // Paginated
   const visibleRows = sortedRows.slice(0, visibleCount)
@@ -632,7 +603,6 @@ const RecordsTab: React.FC = () => {
         {/* Active chips + count */}
         <div className="px-4 py-2 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">
           <span className="text-xs text-gray-500 whitespace-nowrap">
-            {!customDateRange && <span>Desde {format(historyFrom, 'dd/MM/yyyy')} · </span>}
             <span className="font-semibold text-gray-700">{sortedRows.length}</span> registros
           </span>
         </div>
@@ -675,7 +645,22 @@ const RecordsTab: React.FC = () => {
                       >
                         {/* Fecha */}
                         <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-900">
-                          {format(getRecordCreationDate(record), 'dd/MM/yyyy', { locale: es })}
+                          <time
+                            dateTime={getRecordCreationDate(record).toISOString()}
+                            className="block"
+                          >
+                            <span className="block first-letter:uppercase">
+                              {formatDistanceToNow(getRecordCreationDate(record), {
+                                locale: es,
+                                addSuffix: true,
+                              })}
+                            </span>
+                            <span className="mt-0.5 block text-xs text-gray-500">
+                              {format(getRecordCreationDate(record), 'dd/MM/yyyy · HH:mm', {
+                                locale: es,
+                              })}
+                            </span>
+                          </time>
                         </td>
 
                         {/* Animal */}
@@ -807,17 +792,6 @@ const RecordsTab: React.FC = () => {
               Mostrando {visibleRows.length} de {sortedRows.length}
             </div>
           </>
-        )}
-        {!hasMore && hasOlderRecords && (
-          <div className="border-t px-4 py-3 text-center">
-            <button
-              type="button"
-              onClick={loadOlderRecords}
-              className="text-sm font-medium text-gray-600 hover:text-gray-900"
-            >
-              Cargar más · registros anteriores
-            </button>
-          </div>
         )}
       </div>
 

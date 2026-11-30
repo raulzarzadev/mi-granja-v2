@@ -17,9 +17,11 @@ import MyRole from './MyRole'
 const FarmSwitcherBar = ({
   children,
   trailingAction,
+  inNavbar = false,
 }: {
   children?: ReactNode
   trailingAction?: ReactNode
+  inNavbar?: boolean
 }) => {
   const { confirmAction, notify } = useAppFeedback()
   const {
@@ -80,33 +82,48 @@ const FarmSwitcherBar = ({
   if (allFarms.length === 0) return null
 
   return (
-    <div className="@container/farm w-full">
-      <div className="mb-2 flex flex-col gap-2">
-        <div className="grid grid-cols-1 items-center gap-3 @[768px]/farm:grid-cols-[minmax(240px,1fr)_auto_minmax(180px,1fr)]">
+    <div className={`min-w-0 ${inNavbar ? 'w-full text-gray-900' : '@container/farm w-full'}`}>
+      <div className={`flex flex-col gap-2 ${inNavbar ? '' : 'mb-2'}`}>
+        <div
+          className={
+            inNavbar
+              ? 'flex min-w-0 items-center gap-2'
+              : 'grid grid-cols-1 items-center gap-3 @[768px]/farm:grid-cols-[minmax(240px,1fr)_auto_minmax(180px,1fr)]'
+          }
+        >
           {/* Farm switcher dropdown */}
-          <div className="flex min-w-0 items-center gap-2 @[768px]/farm:justify-self-start">
-            <div className="relative" ref={dropdownRef}>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="relative min-w-0 max-w-full flex-1" ref={dropdownRef}>
               <button
+                type="button"
+                aria-label={`Seleccionar granja: ${currentFarm?.name || 'Seleccionar granja'}${currentFarm && user && currentFarm.ownerId !== user.id ? ', Colaborador' : ''}`}
+                aria-expanded={dropdownOpen}
                 onClick={() => setDropdownOpen((p) => !p)}
-                className={`flex items-center gap-2 rounded-lg border px-2 py-1 text-sm transition-colors ${
-                  dropdownOpen
-                    ? 'border-green-400 bg-green-50 ring-1 ring-green-200'
-                    : 'border-gray-200 bg-gray-50 hover:bg-gray-100'
+                className={`flex min-h-11 w-full max-w-full cursor-pointer items-center gap-2 rounded-lg border px-2 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${inNavbar ? 'text-white focus-visible:outline-white' : 'focus-visible:outline-green-600'} ${
+                  inNavbar
+                    ? dropdownOpen
+                      ? 'border-white/50 bg-white/20'
+                      : 'border-white/25 bg-white/10 hover:bg-white/20'
+                    : dropdownOpen
+                      ? 'border-green-400 bg-green-50 ring-1 ring-green-200'
+                      : 'border-gray-200 bg-gray-50 hover:bg-gray-100'
                 }`}
               >
                 <FarmAvatar
                   name={currentFarm?.name || 'G'}
                   photoURL={currentFarm?.photoURL}
                   size="sm"
+                  className="!h-6 !w-6 shrink-0 !text-xs"
                 />
-                <div className="grid gap-1 text-left">
-                  <span className="max-w-[180px] truncate font-medium text-gray-900">
-                    {currentFarm?.name || 'Seleccionar granja'}
-                  </span>
-                  {currentFarm && <MyRole farm={currentFarm} />}
-                </div>
+                <span
+                  title={currentFarm?.name || 'Seleccionar granja'}
+                  className={`min-w-0 max-w-[180px] flex-1 truncate text-left font-semibold ${inNavbar ? 'text-white' : 'text-gray-900'}`}
+                >
+                  {currentFarm?.name || 'Seleccionar granja'}
+                </span>
+                {currentFarm && <MyRole farm={currentFarm} membershipLabel onDark={inNavbar} />}
                 <svg
-                  className={`h-4 w-4 flex-shrink-0 text-gray-400 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}
+                  className={`h-4 w-4 flex-shrink-0 ${inNavbar ? 'text-white/80' : 'text-gray-400'} transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -119,7 +136,9 @@ const FarmSwitcherBar = ({
               </button>
 
               {dropdownOpen && (
-                <div className="absolute top-full left-0 z-50 mt-1 max-h-80 w-72 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                <div
+                  className={`absolute top-full left-0 z-50 mt-1 max-h-80 w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg`}
+                >
                   {myFarms?.length > 0 && (
                     <>
                       <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">

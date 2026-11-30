@@ -751,6 +751,15 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
 
   const animalSubTabs = [
     {
+      label: '📊 Estadísticas',
+      content: (
+        <div className="space-y-8">
+          <NumbersTab animals={filteredAnimals} />
+          <StatisticsTab animals={filteredAnimals} />
+        </div>
+      ),
+    },
+    {
       label: '📋 Todos',
       content: (
         <TabAllAnimals
@@ -785,15 +794,6 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
     {
       label: '⛳ Áreas',
       content: <TabAreas animals={filteredAnimals} areas={currentFarm?.areas || []} />,
-    },
-    {
-      label: '📊 Estadísticas',
-      content: (
-        <div className="space-y-8">
-          <NumbersTab animals={filteredAnimals} />
-          <StatisticsTab animals={filteredAnimals} />
-        </div>
-      ),
     },
   ]
 

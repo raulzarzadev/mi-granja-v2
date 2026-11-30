@@ -8,6 +8,7 @@ import FirstReminderEmptyState from '@/components/FirstReminderEmptyState'
 import HealthRemindersCard from '@/components/HealthRemindersCard'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import ReminderRow from '@/components/ReminderRow'
+import Tabs from '@/components/Tabs'
 import { type FarmPendingTask, useFarmPendingTasks } from '@/hooks/useFarmPendingTasks'
 import { useReminders } from '@/hooks/useReminders'
 import { normalizeAnimalSearch, valuesMatchSearch } from '@/lib/animal-search'
@@ -161,27 +162,69 @@ const RemindersTab: React.FC = () => {
         </button>
       </div>
 
-      {group(
-        '🤰',
-        'Partos',
-        taskGroups.partos.length,
-        overdueTasks(taskGroups.partos),
-        taskList(taskGroups.partos),
-      )}
-      {group(
-        '🍼',
-        'Destetes',
-        taskGroups.destetes.length,
-        overdueTasks(taskGroups.destetes),
-        taskList(taskGroups.destetes),
-      )}
-      {group(
-        '⏰',
-        'Recordatorios',
-        groups.pending.length,
-        groups.overdueCount,
-        renderList(groups.pending),
-      )}
+      <Tabs
+        tabsId="reminders-section"
+        tabs={[
+          {
+            label: '📋 Todos',
+            badgeCount:
+              taskGroups.partos.length + taskGroups.destetes.length + groups.pending.length,
+            content: (
+              <div className="space-y-4">
+                {' '}
+                {group(
+                  '🤰',
+                  'Partos',
+                  taskGroups.partos.length,
+                  overdueTasks(taskGroups.partos),
+                  taskList(taskGroups.partos),
+                )}
+                {group(
+                  '🍼',
+                  'Destetes',
+                  taskGroups.destetes.length,
+                  overdueTasks(taskGroups.destetes),
+                  taskList(taskGroups.destetes),
+                )}
+                {group(
+                  '⏰',
+                  'Recordatorios',
+                  groups.pending.length,
+                  groups.overdueCount,
+                  renderList(groups.pending),
+                )}
+              </div>
+            ),
+          },
+          {
+            label: '🤰 Partos',
+            badgeCount: taskGroups.partos.length,
+            content: taskGroups.partos.length ? (
+              taskList(taskGroups.partos)
+            ) : (
+              <p className="py-4 text-sm text-gray-500">No hay partos pendientes.</p>
+            ),
+          },
+          {
+            label: '🍼 Destetes',
+            badgeCount: taskGroups.destetes.length,
+            content: taskGroups.destetes.length ? (
+              taskList(taskGroups.destetes)
+            ) : (
+              <p className="py-4 text-sm text-gray-500">No hay destetes pendientes.</p>
+            ),
+          },
+          {
+            label: '⏰ Recordatorios',
+            badgeCount: groups.pending.length,
+            content: groups.pending.length ? (
+              renderList(groups.pending)
+            ) : (
+              <p className="py-4 text-sm text-gray-500">No hay recordatorios pendientes.</p>
+            ),
+          },
+        ]}
+      />
 
       <HealthRemindersCard />
 
