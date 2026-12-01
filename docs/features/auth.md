@@ -92,3 +92,15 @@ En desarrollo, Firestore WebChannel pasa por el mismo origen del dashboard
 (`/google.firestore.v1.Firestore/*`), con un rewrite de Next al puerto real del
 emulador. Evita fallos de CORS/acceso local entre `dashboard.localhost` y
 `127.0.0.1` en Safari al leer el perfil. Producción no habilita ese proxy.
+
+
+## Restauración en Safari sin iframe OAuth
+
+Firebase Auth se inicializa mediante `initializeAuth`, conservando persistencia IndexedDB, localStorage y sessionStorage. No incluye `popupRedirectResolver` en el arranque: el iframe preventivo de Google puede quedar pendiente en Safari antes de que `onAuthStateChanged` notifique la sesión. `loginWithGoogle` pasa `browserPopupRedirectResolver` explícitamente a `signInWithPopup`. No cambia las credenciales, permisos ni el historial local. El acceso por código conserva `signInWithCustomToken`.
+
+Diagnóstico del 2026-11-16 en producción: el error de 15 segundos se reprodujo en Safari, `accounts:lookup` respondió HTTP 200, el iframe OAuth quedó pendiente y no se iniciaron solicitudes de Firestore. Las bases IndexedDB se abrieron correctamente. La corrección requiere despliegue y comprobación posterior en ese navegador; no se borra almacenamiento para recuperarlo.
+
+
+### Código de acceso desde invitaciones (2026-11-30)
+
+La confirmación de invitación permite escribir un código recibido previamente sin pedir otro, incluso después de recargar o de un límite de reenvíos. Un campo único de seis dígitos admite pegado y autocompletado. Verificar inicia sesión con el correo invitado y continúa la aceptación en la misma página. En desarrollo con emuladores, el `devCode` devuelto por la API se rellena automáticamente; producción sigue requiriendo el código del correo. No cambia la caducidad ni los límites de envío o verificación.

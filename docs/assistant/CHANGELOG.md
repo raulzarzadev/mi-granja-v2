@@ -418,6 +418,11 @@ El encabezado individual reutiliza la tarjeta compacta del selector (`AnimalBadg
 Se sustituyen destinos genéricos por Configurar monta y Sacar del empadre para animales individuales en empadre, con confirmación y permisos del flujo compartido.
 
 
+## 2026-11-16 — Restauración de sesión independiente del iframe de Google
+
+Se inicializa Firebase Auth sin resolver OAuth preventivo y se proporciona al iniciar Google explícitamente. Evita que un iframe pendiente en Safari bloquee la restauración de sesión antes de cargar el perfil y abrir el asistente. Conserva la persistencia y los controles de autenticación. Pendiente verificar en producción tras desplegar.
+
+
 ## 2026-11-30 — Gestión de permisos del equipo
 
 Se corrige el menú que consultaba miembros sin granja. Gerentes y administradores pueden gestionar accesos; el editor guarda permisos por módulo y la UI respeta los valores persistidos. Revocados visibles para reactivar o eliminar, con confirmaciones y sincronización atómica de membresía. Sin nuevas acciones de asistente.

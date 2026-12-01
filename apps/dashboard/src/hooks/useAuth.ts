@@ -1,6 +1,12 @@
 'use client'
 
-import { GoogleAuthProvider, signInWithCustomToken, signInWithPopup, signOut } from 'firebase/auth'
+import {
+  browserPopupRedirectResolver,
+  GoogleAuthProvider,
+  signInWithCustomToken,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   clearEmailLinkState,
@@ -131,7 +137,7 @@ export const useAuth = () => {
       const provider = new GoogleAuthProvider()
       provider.setCustomParameters({ prompt: 'select_account' })
 
-      const result = await signInWithPopup(auth, provider)
+      const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver)
       const token = await result.user.getIdToken()
 
       const res = await fetch('/api/auth/ensure-user', {

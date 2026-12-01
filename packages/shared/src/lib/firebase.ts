@@ -1,5 +1,12 @@
 import { getApp, getApps, initializeApp } from 'firebase/app'
-import { connectAuthEmulator, getAuth } from 'firebase/auth'
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  connectAuthEmulator,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from 'firebase/auth'
 import {
   connectFirestoreEmulator,
   getFirestore,
@@ -20,8 +27,13 @@ const app = isNewApp ? initializeApp(firebaseConfig) : getApp()
 const useEmulator =
   typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_USE_EMULATOR === 'true'
 
-// Inicializar Firebase Auth y obtener una referencia al servicio
-export const auth = getAuth(app)
+// Restaurar la sesión sin preparar el iframe OAuth: Safari puede dejarlo pendiente.
+// El resolver de ventanas se proporciona solo cuando el usuario inicia Google.
+export const auth = isNewApp
+  ? initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    })
+  : getAuth(app)
 
 // Inicializar Cloud Firestore con persistencia offline (IndexedDB, multi-tab)
 // initializeFirestore solo se puede llamar una vez; en HMR usamos getFirestore
