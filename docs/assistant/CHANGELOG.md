@@ -558,3 +558,13 @@ Se agrega Granja → Equipamiento: maquinaria/herramientas/infraestructura, con 
 ### 2026-11-30 — Áreas en Granja y creación inicial
 
 Granja incorpora Áreas con el mismo editor/servicios de Animales → Áreas y animales activos de la granja, sin filtros externos. La URL usa farm-tabs=areas; los slugs del lateral se alinean con todas las subsecciones. Crear mi primera área abre Nueva área directamente y solo guarda tras confirmar el formulario; corrige la activación de dibujo invisible cuando se estaba en tabla. No se crea una escritura alternativa del asistente.
+
+## Consultas de granja desde el chat
+
+`read_document` admite `expenses` (gastos directos, sin consolidar costos históricos o sanitarios), `supplies` (existencias en unidades base), `equipment` (nombre, tipo y estado) y `areas` (áreas configuradas). Lee páginas bajo demanda de la granja activa. Los tres primeros temas requieren dueño, administrador o gerente activo; áreas requiere permiso de lectura de áreas. El contexto indica la moneda efectiva. El catálogo de propuestas sigue determinando las escrituras habilitadas.
+
+## Movimientos de granja desde el chat
+
+Flujo v5. Compras, gastos, entradas, consumos, reparaciones vinculadas y traslados de animales admiten propuestas confirmables. El chat y los formularios comparten los servicios de inventario y asignación de área.
+
+Insumos agrupa compras y entradas sin compra bajo Registrar entrada, y ventas y consumos bajo Registrar salida. El chat, el respaldo y la vista de ventas reconocen la salida por venta.

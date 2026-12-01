@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "flowVersion": 4,
+  "flowVersion": 5,
   "knowledgeVersion": 1,
   "operations": [
     "confirm_pregnancy",
@@ -15,7 +15,12 @@
     "create_sale",
     "register_death",
     "create_reminder",
-    "create_area"
+    "create_area",
+    "record_expense",
+    "purchase_supply",
+    "move_supply",
+    "purchase_equipment",
+    "move_animal_area"
   ],
   "sources": [
     "apps/dashboard/src/lib/ai/operations.ts",
@@ -45,6 +50,8 @@
     "apps/dashboard/src/lib/ai/billing-policy.ts",
     "apps/dashboard/src/app/api/admin/ai-billing-policy/route.ts",
     "apps/dashboard/src/lib/domain/reminder-service.ts",
-    "apps/dashboard/src/lib/domain/farm-area-service.ts"
+    "apps/dashboard/src/lib/domain/farm-area-service.ts",
+    "apps/dashboard/src/lib/ai/inventory-plan.ts",
+    "apps/dashboard/src/lib/domain/farm-inventory-movements.ts"
   ]
 }

@@ -1,11 +1,21 @@
 import { z } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
+import { farmTopics } from './farm-topics'
 import { operationActionSchema } from './operations'
 
 // The model may only propose commands. Server code separately resolves permissions,
 // current entities and persistence; this schema is never an execution authorization.
 export const knowledgeRequestSchema = z.object({
-  topic: z.enum(['animals', 'breedings', 'weaning', 'births', 'movements', 'milk', 'reminders']),
+  topic: z.enum([
+    'animals',
+    'breedings',
+    'weaning',
+    'births',
+    'movements',
+    'milk',
+    'reminders',
+    ...farmTopics,
+  ]),
   offset: z.number().int().nonnegative(),
   limit: z.number().int().min(1).max(150),
 })

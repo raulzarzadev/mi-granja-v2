@@ -11,6 +11,7 @@ import { useSelector } from 'react-redux'
 import Button from '@/components/buttons/Button'
 import { DatePickerButtons } from '@/components/buttons/date-picker-buttons'
 import InputIconSelect from '@/components/inputs/InputIconSelect'
+import { MoneyInput } from '@/components/inputs/MoneyInput'
 import SupplyProductFields from '@/components/inputs/SupplyProductFields'
 import { Modal } from '@/components/Modal'
 import PhotoAttachments from '@/components/PhotoAttachments'
@@ -25,7 +26,7 @@ export default function ModalSupplyMovement({
   supply,
   onClose,
 }: {
-  kind: 'entry' | 'consumption'
+  kind: 'entry' | 'consumption' | 'sale'
   items: FarmSupply[]
   supply?: FarmSupply
   onClose: () => void
@@ -42,6 +43,7 @@ export default function ModalSupplyMovement({
     quantityMilli: 0,
   })
   const [date, setDate] = useState(new Date())
+  const [amountCents, setAmountCents] = useState(0)
   const [notes, setNotes] = useState('')
   const [photoUrls, setPhotoUrls] = useState<string[]>([])
   const [photosBusy, setPhotosBusy] = useState(false)
@@ -56,7 +58,13 @@ export default function ModalSupplyMovement({
     <Modal
       isOpen
       onClose={close}
-      title={kind === 'entry' ? 'Entrada de insumos' : 'Registrar consumo'}
+      title={
+        kind === 'entry'
+          ? 'Entrada de insumos'
+          : kind === 'sale'
+            ? 'Venta de insumos'
+            : 'Salida por consumo'
+      }
       size="lg"
       footer={
         <div className="flex justify-end gap-2">
@@ -64,7 +72,13 @@ export default function ModalSupplyMovement({
             Cancelar
           </Button>
           <Button color="success" type="submit" form={id} disabled={formBusy || !allowed}>
-            {saving ? 'Guardando…' : kind === 'entry' ? 'Guardar entrada' : 'Guardar consumo'}
+            {saving
+              ? 'Guardando…'
+              : kind === 'entry'
+                ? 'Guardar entrada'
+                : kind === 'sale'
+                  ? 'Guardar venta'
+                  : 'Guardar consumo'}
           </Button>
         </div>
       }
@@ -83,6 +97,7 @@ export default function ModalSupplyMovement({
               ...product,
               category,
               kind,
+              amountCents: kind === 'sale' ? amountCents : undefined,
               date,
               notes,
               photoUrls: !product.supplyId ? photoUrls : undefined,
@@ -104,7 +119,9 @@ export default function ModalSupplyMovement({
         <p className="text-sm text-gray-600">
           {kind === 'entry'
             ? 'Para existencias iniciales o entradas sin compra. Las compras se registran desde Gastos.'
-            : 'La cantidad se descuenta del inventario general de la granja.'}
+            : kind === 'sale'
+              ? 'La salida se descontará del inventario y el importe aparecerá en Ventas.'
+              : 'La cantidad se descuenta del inventario general de la granja.'}
         </p>
         <div>
           <label htmlFor={`${id}-category`} className="mb-1 block text-sm font-medium">
@@ -134,7 +151,14 @@ export default function ModalSupplyMovement({
           allowNew={kind === 'entry'}
           disabled={formBusy}
         />
-        {!product.supplyId && (
+        {kind === 'sale' && (
+          <MoneyInput
+            label="Importe total de la venta"
+            value={amountCents}
+            onChange={(value) => setAmountCents(value || 0)}
+          />
+        )}
+        {kind === 'entry' && !product.supplyId && (
           <details className="rounded-lg border border-gray-200 px-3">
             <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
               Fotos del producto ({photoUrls.length})

@@ -35,3 +35,5 @@ No se habilitan nuevas herramientas de IA ni fuentes de inventario en esta versi
 ## Equipamiento y fotos (2026-11-30)
 
 La categoría machinery se muestra como Equipamiento. Compras crean fichas vinculadas por equipmentPurchase.equipmentId, mientras reparaciones pueden referenciar repairEquipmentId. Los insumos conservan su flujo de existencias separado. Gastos, insumos y equipos admiten photoUrls (hasta 12 enlaces), preservadas por respaldos. Ver [Equipamiento](equipment.md) y [Fotos](photos.md) para el contrato y las reglas de almacenamiento.
+
+En Insumos, Registrar entrada permite elegir compra vinculada a Gastos o entrada sin compra. Registrar salida permite elegir consumo o venta. La venta descuenta existencias y guarda el importe total en centésimas en el mismo movimiento. Granja → Ventas muestra estas operaciones en Ventas de insumos.

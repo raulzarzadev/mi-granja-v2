@@ -401,7 +401,7 @@ La navegación principal muestra Historial de registros al final, después de Gr
 
 ## Gastos de granja (2026-11-30)
 
-La vista Granja → Gastos permite al dueño y colaboradores activos admin y manager gestionar gastos con monto entero en centavos MXN, categoría, concepto y fecha. Animales, proveedor y notas son opcionales. Consolida registros antiguos sin duplicarlos y sanidad con costo por animal; los originales mantienen su detalle. Los respaldos incluyen expenses y remapean referencias. No hay acción ni fuente financiera nueva habilitada en el asistente: orientar al formulario, sin afirmar ejecución. Contrato y límites en [Gastos](../features/expenses.md). El selector de granja distingue granjas propias, colaboraciones e invitaciones pendientes.
+La vista Granja → Gastos permite al dueño y colaboradores activos admin y manager gestionar gastos con monto entero en centésimas de la moneda de la granja, categoría, concepto y fecha. Animales, proveedor y notas son opcionales. Consolida registros antiguos sin duplicarlos y sanidad con costo por animal; los originales mantienen su detalle. Los respaldos incluyen expenses y remapean referencias. El chat consulta gastos directos y prepara movimientos con confirmación. Contrato y límites en [Gastos](../features/expenses.md). El selector de granja distingue granjas propias, colaboraciones e invitaciones pendientes.
 
 
 ### 2026-11-30 — Moneda por granja
@@ -411,19 +411,29 @@ Farm.currency admite monedas ISO del catálogo Intl, con MXN por defecto. Config
 
 ### Concepto según categoría (2026-11-30)
 
-Se mantiene un único texto libre concept. El formulario adapta la ayuda y el ejemplo: sueldos pide persona y periodo; maquinaria máquina comprada; reparaciones máquina y trabajo; alimento/medicamentos nombre y cantidad con unidad; veterinario nombre y razón; transporte/gasolina litros o destino (el monto sigue independiente). Cambiar categoría conserva el texto escrito. No se agregan campos estructurados, cálculos por cantidad ni escrituras del asistente; listado y respaldos conservan el concepto completo.
+Se mantiene un único texto libre concept. El formulario adapta la ayuda y el ejemplo: sueldos pide persona y periodo; maquinaria máquina comprada; reparaciones máquina y trabajo; alimento/medicamentos nombre y cantidad con unidad; veterinario nombre y razón; transporte/gasolina litros o destino (el monto sigue independiente). Cambiar categoría conserva el texto escrito. No se agregan campos estructurados, cálculos por cantidad en ese campo; listado y respaldos conservan el concepto completo.
 
 
 ### 2026-11-30 — Insumos y compras vinculadas
 
-La nueva sección Granja → Insumos mide existencias generales y entradas/consumos, con acceso de dueño/admin/manager activo. Alimento y Medicamentos en Gastos capturan producto, cantidad y unidad. Se persiste una compra y su entrada en una transacción compartida (`writeExpenseWithSupply`); editar aplica diferencias y eliminar retira la entrada si no deja saldo negativo. `writeSupplyMovement` registra entradas sin gasto o consumo sin saldos negativos. Cantidades en milésimas de kg/L/unidad; importes conservan centésimas de la moneda configurada. Respaldos incluyen productos y movimientos, verifican saldos y remapean referencias. No hay inferencia desde registros históricos, consumo automático desde sanidad ni herramientas nuevas habilitadas para el asistente. Contrato completo: [Insumos](../features/supplies.md).
+La nueva sección Granja → Insumos mide existencias generales y entradas/consumos, con acceso de dueño/admin/manager activo. Alimento y Medicamentos en Gastos capturan producto, cantidad y unidad. Se persiste una compra y su entrada en una transacción compartida (`writeExpenseWithSupply`); editar aplica diferencias y eliminar retira la entrada si no deja saldo negativo. `writeSupplyMovement` registra entradas sin gasto o consumo sin saldos negativos. Cantidades en milésimas de kg/L/unidad; importes conservan centésimas de la moneda configurada. Respaldos incluyen productos y movimientos, verifican saldos y remapean referencias. No hay inferencia desde registros históricos, consumo automático desde sanidad ni inferencia automática de movimientos desde conceptos. Contrato completo: [Insumos](../features/supplies.md).
 
 
 ### 2026-11-30 — Equipamiento y fotos de registros
 
-Se agrega Granja → Equipamiento: maquinaria/herramientas/infraestructura, con estado manual, fecha opcional, serie, notas y fotos. La compra se crea con el gasto en writeFarmExpense y se enlaza recíprocamente; editar gasto no duplica ficha ni costos y eliminar la compra conserva el equipo sin ese vínculo. Las reparaciones usan repairEquipmentId y se consultan desde expenses. Se permite alta de lo existente sin gasto. Los respaldos validan y remapean ambas referencias, fotos y fechas. Gastos, Insumos y Equipamiento admiten hasta 12 fotos optimizadas por el cargador compartido, con URLs y guardado explícito; reglas Storage aíslan archivos nuevos por usuario. No hay nuevas acciones ni fuentes visuales habilitadas para el asistente: no analizar fotos ni afirmar compras/reparaciones guardadas sin comprobante. Contratos: [Equipamiento](../features/equipment.md) y [Fotos](../features/photos.md).
+Se agrega Granja → Equipamiento: maquinaria/herramientas/infraestructura, con estado manual, fecha opcional, serie, notas y fotos. La compra se crea con el gasto en writeFarmExpense y se enlaza recíprocamente; editar gasto no duplica ficha ni costos y eliminar la compra conserva el equipo sin ese vínculo. Las reparaciones usan repairEquipmentId y se consultan desde expenses. Se permite alta de lo existente sin gasto. Los respaldos validan y remapean ambas referencias, fotos y fechas. Gastos, Insumos y Equipamiento admiten hasta 12 fotos optimizadas por el cargador compartido, con URLs y guardado explícito; reglas Storage aíslan archivos nuevos por usuario. El chat permite compras y reparaciones con comprobante; las fotos se adjuntan en el formulario. Contratos: [Equipamiento](../features/equipment.md) y [Fotos](../features/photos.md).
 
 
 ### 2026-11-30 — Áreas en Granja y creación inicial
 
 Granja incorpora Áreas con el mismo editor/servicios de Animales → Áreas y animales activos de la granja, sin filtros externos. La URL usa farm-tabs=areas; los slugs del lateral se alinean con todas las subsecciones. Crear mi primera área abre Nueva área directamente y solo guarda tras confirmar el formulario; corrige la activación de dibujo invisible cuando se estaba en tabla. No se crea una escritura alternativa del asistente.
+
+## Consultas de granja desde el chat
+
+`read_document` admite `expenses` (gastos directos, sin consolidar costos históricos o sanitarios), `supplies` (existencias en unidades base), `equipment` (nombre, tipo y estado) y `areas` (áreas configuradas). Lee páginas bajo demanda de la granja activa. Los tres primeros temas requieren dueño, administrador o gerente activo; áreas requiere permiso de lectura de áreas. El contexto indica la moneda efectiva. El catálogo de propuestas sigue determinando las escrituras habilitadas.
+
+## Movimientos de granja desde el chat
+
+Las propuestas `record_expense`, `purchase_supply`, `move_supply`, `purchase_equipment` y `move_animal_area` tienen revisión editable. Las compras generan el gasto y su entrada o ficha en una transacción. Un consumo requiere existencias suficientes. Una reparación puede vincular un equipo existente por nombre exacto. El traslado requiere animales activos y un destino activo inequívoco.
+
+En `move_supply`, kind=sale requiere producto existente, cantidad, unidad e importe total (amount). El mismo movimiento aparece en Ventas de insumos.

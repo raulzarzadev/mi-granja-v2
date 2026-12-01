@@ -76,6 +76,8 @@ export async function POST(request: NextRequest) {
     const access = await resolveFarmPermissions({ farmId, userId: auth.uid, email: auth.email })
     if (!access) return forbidden()
     if (
+      !access.financial &&
+      !hasPermission(access.permissions, 'areas', 'read') &&
       !hasPermission(access.permissions, 'animals', 'read') &&
       !hasPermission(access.permissions, 'reminders', 'read') &&
       !hasPermission(access.permissions, 'breeding', 'read')
@@ -95,6 +97,8 @@ export async function POST(request: NextRequest) {
       )
     }
     const contextAccess = {
+      financial: access.financial,
+      areas: hasPermission(access.permissions, 'areas', 'read'),
       animals: hasPermission(access.permissions, 'animals', 'read'),
       reminders: hasPermission(access.permissions, 'reminders', 'read'),
       breeding: hasPermission(access.permissions, 'breeding', 'read'),
@@ -125,6 +129,7 @@ export async function POST(request: NextRequest) {
       timeZone,
       history,
       access: contextAccess,
+      currency: access.currency,
     })
     await captureServerEvent(auth.uid, ANALYTICS_EVENTS.ai_response_received, {
       query_type: QUERY_TYPE,

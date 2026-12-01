@@ -2,9 +2,16 @@
 import { formatSupplyQuantity } from '@mi-granja/shared/lib/supplies'
 import type { FarmSupply } from '@mi-granja/shared/types/supplies'
 import { useEffect, useState } from 'react'
-import { PiMinus, PiPlus, PiShoppingCart } from 'react-icons/pi'
+import {
+  PiArrowDownLeft,
+  PiArrowUpRight,
+  PiCurrencyDollar,
+  PiPackage,
+  PiShoppingCart,
+} from 'react-icons/pi'
 import { useSelector } from 'react-redux'
 import Button from '@/components/buttons/Button'
+import { Modal } from '@/components/Modal'
 import ModalExpense from '@/components/ModalExpense'
 import ModalRecordPhotos from '@/components/ModalRecordPhotos'
 import ModalSupplyMovement from '@/components/ModalSupplyMovement'
@@ -22,16 +29,20 @@ export default function SuppliesTab() {
   const { items, movements, loading, error, reload } = useSupplies(allowed, true)
   const [query, setQuery] = useState('')
   const [photoSupply, setPhotoSupply] = useState<FarmSupply | null>(null)
-  const [purchase, setPurchase] = useState(false)
+  const [purchase, setPurchase] = useState<{ supply?: FarmSupply } | null>(null)
+  const [choice, setChoice] = useState<{ direction: 'in' | 'out'; supply?: FarmSupply } | null>(
+    null,
+  )
   const [editor, setEditor] = useState<{
-    kind: 'entry' | 'consumption'
+    kind: 'entry' | 'consumption' | 'sale'
     supply?: FarmSupply
   } | null>(null)
   const [historyId, setHistoryId] = useState('')
   useEffect(() => {
     setPhotoSupply(null)
     setEditor(null)
-    setPurchase(false)
+    setPurchase(null)
+    setChoice(null)
     setHistoryId('')
     setQuery('')
   }, [farmId, allowed])
@@ -50,11 +61,15 @@ export default function SuppliesTab() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setEditor({ kind: 'entry' })} variant="outline">
-            <PiPlus aria-hidden /> Entrada sin compra
+          <Button color="success" onClick={() => setChoice({ direction: 'in' })}>
+            <PiArrowDownLeft aria-hidden /> Registrar entrada
           </Button>
-          <Button color="success" onClick={() => setPurchase(true)}>
-            <PiShoppingCart aria-hidden /> Registrar compra
+          <Button
+            variant="outline"
+            disabled={!items.some((item) => item.stockMilli > 0)}
+            onClick={() => setChoice({ direction: 'out' })}
+          >
+            <PiArrowUpRight aria-hidden /> Registrar salida
           </Button>
         </div>
       </div>
@@ -123,19 +138,19 @@ export default function SuppliesTab() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => setEditor({ kind: 'entry', supply: item })}
+                            onClick={() => setChoice({ direction: 'in', supply: item })}
                             aria-label={`Entrada de ${item.name}`}
                           >
-                            <PiPlus aria-hidden /> Entrada
+                            <PiArrowDownLeft aria-hidden /> Entrada
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             disabled={item.stockMilli === 0}
-                            onClick={() => setEditor({ kind: 'consumption', supply: item })}
-                            aria-label={`Consumo de ${item.name}`}
+                            onClick={() => setChoice({ direction: 'out', supply: item })}
+                            aria-label={`Salida de ${item.name}`}
                           >
-                            <PiMinus aria-hidden /> Consumo
+                            <PiArrowUpRight aria-hidden /> Salida
                           </Button>
                         </div>
                       </td>
@@ -191,10 +206,12 @@ export default function SuppliesTab() {
                               ? 'Compra vinculada'
                               : move.kind === 'entry'
                                 ? 'Entrada sin compra'
-                                : 'Consumo'}
+                                : move.kind === 'sale'
+                                  ? 'Venta'
+                                  : 'Consumo'}
                           </td>
                           <td className="whitespace-nowrap p-3 tabular-nums">
-                            {move.kind === 'consumption' ? '−' : '+'}
+                            {move.kind === 'consumption' || move.kind === 'sale' ? '−' : '+'}
                             {formatSupplyQuantity(move.quantityMilli, item?.unit || '')}
                           </td>
                           <td className="p-3 text-gray-500">{move.notes || '—'}</td>
@@ -220,7 +237,72 @@ export default function SuppliesTab() {
           }}
         />
       )}
-      {purchase && <ModalExpense onClose={() => setPurchase(false)} initialCategory="feed" />}
+      {choice && (
+        <Modal
+          isOpen
+          onClose={() => setChoice(null)}
+          title={choice.direction === 'in' ? 'Registrar entrada' : 'Registrar salida'}
+          size="sm"
+        >
+          <div className="grid gap-2">
+            {choice.direction === 'in' &&
+              (!choice.supply || choice.supply.category !== 'other') && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setPurchase({ supply: choice.supply })
+                    setChoice(null)
+                  }}
+                >
+                  <PiShoppingCart aria-hidden />
+                  Compra · registrar gasto
+                </Button>
+              )}
+            {choice.direction === 'out' && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditor({ kind: 'sale', supply: choice.supply })
+                  setChoice(null)
+                }}
+              >
+                <PiCurrencyDollar aria-hidden />
+                Venta de insumo
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEditor({
+                  kind: choice.direction === 'in' ? 'entry' : 'consumption',
+                  supply: choice.supply,
+                })
+                setChoice(null)
+              }}
+            >
+              <PiPackage aria-hidden />
+              {choice.direction === 'in' ? 'Entrada sin compra' : 'Consumo en la granja'}
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {purchase && (
+        <ModalExpense
+          onClose={() => setPurchase(null)}
+          supplyPurchaseOnly
+          initialCategory={purchase.supply?.category === 'medicine' ? 'medicine' : 'feed'}
+          initialSupply={
+            purchase.supply
+              ? {
+                  supplyId: purchase.supply.id,
+                  name: purchase.supply.name,
+                  unit: purchase.supply.unit,
+                  quantityMilli: 0,
+                }
+              : undefined
+          }
+        />
+      )}
       {editor && <ModalSupplyMovement {...editor} items={items} onClose={() => setEditor(null)} />}
     </section>
   )

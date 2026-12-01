@@ -1,5 +1,6 @@
 'use client'
 
+import { toLocalDateString } from '@mi-granja/shared/lib/dateUtils'
 import {
   calculateFemaleProductivityRanking,
   FemaleProductivityResult,
@@ -21,13 +22,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import FarmInventorySummary from '@/components/FarmInventorySummary'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import { RootState } from '@/features/store'
 import { useFarmCurrency } from '@/hooks/useFarmCurrency'
+import { useStatisticsExpenses } from '@/hooks/useStatisticsExpenses'
 import { animalMatchesSearch, normalizeAnimalSearch, valuesMatchSearch } from '@/lib/animal-search'
 import { isAvailableToSale } from '@/lib/animal-utils'
 import { toDate } from '@/lib/dates'
-import { isDateInMonthBuckets } from '@/lib/statistics-period'
 import { Animal, AnimalType, animal_icon, animals_types_labels } from '@/types/animals'
 import DataTable, { type ColumnDef } from './DataTable'
 import ModalAnimalDetails from './ModalAnimalDetails'
@@ -63,7 +65,15 @@ type MonthlyActivityPoint = MonthBucket & {
   failedBreedings: number
 }
 
-type StatisticsPeriod = 6 | 12 | 24
+const periods = {
+  currentMonth: 'Este mes',
+  previousMonth: 'El mes pasado',
+  sixMonths: '6 meses',
+  year: '1 año',
+  all: 'Historia completa',
+  custom: 'Personalizado',
+} as const
+type StatisticsPeriod = keyof typeof periods
 
 const toLogChartScale = (value: number) => (value > 0 ? Math.log10(value) + 1 : 0)
 const getAnimalAgeInMonths = (animal?: Animal) => {
@@ -518,20 +528,6 @@ const FemaleProductivitySection: React.FC<{
   )
 }
 
-const getRecentMonths = (numberOfMonths: number): MonthBucket[] => {
-  const result: MonthBucket[] = []
-  const now = new Date()
-  for (let i = numberOfMonths - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    result.push({
-      month: d.getMonth(),
-      year: d.getFullYear(),
-      key: `${d.getFullYear()}-${d.getMonth()}`,
-    })
-  }
-  return result
-}
-
 const getXAxisInterval = (points: number) => {
   if (points <= 6) return 0
   if (points <= 12) return 1
@@ -570,7 +566,9 @@ const SalesLineChart: React.FC<{ data: MonthlySalesPoint[] }> = ({ data }) => {
               orientation="right"
               width={74}
               tick={{ fontSize: 11 }}
-              tickFormatter={(value) => formatPrice(Number(value))}
+              tickFormatter={(value) =>
+                new Intl.NumberFormat('es-MX', { notation: 'compact' }).format(Number(value) / 100)
+              }
             />
             <Tooltip
               labelFormatter={(label) => monthKeyLabel(String(label))}
@@ -673,13 +671,7 @@ const ActivityLineChart: React.FC<{ data: MonthlyActivityPoint[] }> = ({ data })
             contentStyle={chartTooltipStyle}
           />
           <Legend iconType="plainline" />
-          <Line
-            type="monotone"
-            dataKey="births"
-            name="Nacimientos"
-            stroke="#2563eb"
-            strokeWidth={3}
-          />
+          <Line type="monotone" dataKey="births" name="Partos" stroke="#2563eb" strokeWidth={3} />
           <Line type="monotone" dataKey="deaths" name="Muertes" stroke="#dc2626" strokeWidth={3} />
           <Line
             type="monotone"
@@ -702,16 +694,24 @@ const ActivityLineChart: React.FC<{ data: MonthlyActivityPoint[] }> = ({ data })
 )
 
 interface StatisticsTabProps {
+  expenseFarmId?: string
   animals?: Animal[]
+  farmOverview?: { name?: string; location: string; areas: number; collaborators: number }
 }
 
-const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) => {
+const StatisticsTab: React.FC<StatisticsTabProps> = ({
+  animals: animalsProp,
+  farmOverview,
+  expenseFarmId,
+}) => {
   const { money: formatPrice } = useFarmCurrency()
-  const [period, setPeriod] = useState<StatisticsPeriod>(6)
+  const [chart, setChart] = useState<'sales' | 'price' | 'activity'>('sales')
+  const [period, setPeriod] = useState<StatisticsPeriod>('currentMonth')
   const allAnimals = useSelector((state: RootState) => state.animals.animals)
   const allSales = useSelector((state: RootState) => state.sales.sales)
   const allBreedings = useSelector((state: RootState) => state.breeding.breedingRecords)
 
+  const expenses = useStatisticsExpenses(expenseFarmId, allAnimals)
   const animals = animalsProp ?? allAnimals
   const isFiltered = animalsProp !== undefined
   const allowedIds = useMemo(() => new Set(animals.map((a) => a.id)), [animals])
@@ -734,16 +734,76 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
     [allBreedings, allowedIds, isFiltered],
   )
 
-  const months = useMemo(() => getRecentMonths(period), [period])
-  const monthKeys = useMemo(() => new Set(months.map((month) => month.key)), [months])
-  const periodLabel =
-    period === 6 ? 'Últimos 6 meses' : period === 12 ? 'Último año' : 'Últimos 2 años'
-
+  const today = toLocalDateString(new Date())
+  const [customStart, setCustomStart] = useState(() => today.slice(0, 7) + '-01')
+  const [customEnd, setCustomEnd] = useState(today)
+  const range = useMemo(() => {
+    const now = new Date(today + 'T00:00:00')
+    const first = new Date(now.getFullYear(), now.getMonth(), 1)
+    let end = now
+    if (period === 'custom')
+      return { start: new Date(customStart + 'T00:00:00'), end: new Date(customEnd + 'T00:00:00') }
+    if (period === 'previousMonth') {
+      end = new Date(first.getTime() - 1)
+      first.setMonth(first.getMonth() - 1)
+    }
+    if (period === 'sixMonths' || period === 'year')
+      first.setMonth(first.getMonth() - (period === 'year' ? 11 : 5))
+    if (period === 'all') {
+      const include = (value: Date | string | null | undefined) => {
+        if (!value) return
+        const date = new Date(value)
+        if (date < first) first.setTime(date.getTime())
+      }
+      if (expenses.rows?.length) include(expenses.rows[expenses.rows.length - 1].date)
+      for (const sale of sales) if (sale.status === 'completed') include(sale.date)
+      for (const animal of animals) if (animal.status === 'muerto') include(animal.statusAt)
+      for (const breeding of breedings)
+        for (const info of breeding.femaleBreedingInfo) {
+          include(info.actualBirthDate)
+          include(info.pregnancyConfirmedDate)
+          if (info.outcome === 'open' || info.legacyStatus === 'EMPTY')
+            include(info.diagnosedAt ?? breeding.updatedAt)
+        }
+    }
+    return { start: first, end }
+  }, [today, period, customStart, customEnd, sales, animals, breedings, expenses.rows])
+  const months = useMemo(() => {
+    const list: MonthBucket[] = []
+    if (!(range.start <= range.end)) return list
+    const cursor = new Date(range.start.getFullYear(), range.start.getMonth(), 1)
+    while (cursor <= range.end) {
+      const year = cursor.getFullYear(),
+        month = cursor.getMonth()
+      list.push({ year, month, key: `${year}-${month}` })
+      cursor.setMonth(month + 1)
+    }
+    return list
+  }, [range])
+  const inPeriod = React.useCallback(
+    (value: Date | string | undefined | null) => {
+      if (!value) return false
+      const date = new Date(value)
+      const afterEnd = new Date(range.end)
+      afterEnd.setHours(24, 0, 0, 0)
+      return date >= range.start && date < afterEnd
+    },
+    [range],
+  )
+  const periodExpenses = useMemo(
+    () => expenses.rows?.filter((row) => inPeriod(row.date)),
+    [expenses.rows, inPeriod],
+  )
+  const periodLabel = months.length
+    ? [range.start, range.end]
+        .map((date) =>
+          date.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }),
+        )
+        .join(' – ')
+    : 'Elige un rango de fechas válido.'
   // ── Ventas ──
   const salesStats = useMemo(() => {
-    const completed = sales.filter(
-      (sale) => sale.status === 'completed' && isDateInMonthBuckets(sale.date, monthKeys),
-    )
+    const completed = sales.filter((sale) => sale.status === 'completed' && inPeriod(sale.date))
     const totalAmount = completed.reduce((sum, s) => sum + getTotalAmount(s), 0)
     const totalKg = completed.reduce((sum, s) => sum + getTotalWeight(s), 0)
     const totalAnimals = completed.reduce((sum, s) => sum + (s.animals?.length || 0), 0)
@@ -813,7 +873,7 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
       topBuyers,
       count: completed.length,
     }
-  }, [sales, months, monthKeys, allAnimals])
+  }, [sales, months, inPeriod, allAnimals])
 
   // ── Nacimientos ──
   const birthStats = useMemo(() => {
@@ -823,7 +883,7 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
     let totalBirths = 0
     for (const b of breedings) {
       for (const f of b.femaleBreedingInfo) {
-        if (f.actualBirthDate && isDateInMonthBuckets(f.actualBirthDate, monthKeys)) {
+        if (f.actualBirthDate && inPeriod(f.actualBirthDate)) {
           const d = new Date(f.actualBirthDate)
           const key = `${d.getFullYear()}-${d.getMonth()}`
           totalBirths++
@@ -837,11 +897,7 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
     const offspringIds = new Set<string>()
     for (const b of breedings) {
       for (const f of b.femaleBreedingInfo) {
-        if (
-          f.actualBirthDate &&
-          isDateInMonthBuckets(f.actualBirthDate, monthKeys) &&
-          f.offspring
-        ) {
+        if (f.actualBirthDate && inPeriod(f.actualBirthDate) && f.offspring) {
           for (const id of f.offspring) offspringIds.add(id)
         }
       }
@@ -851,17 +907,15 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
     ).length
     const survivalRate = offspringIds.size > 0 ? (alive / offspringIds.size) * 100 : 0
 
-    return { byMonth, totalBirths, survivalRate }
-  }, [breedings, animals, months, monthKeys])
+    return { byMonth, totalBirths, survivalRate, offspringCount: offspringIds.size }
+  }, [breedings, animals, months, inPeriod])
 
   // ── Muertes ──
   const deathStats = useMemo(() => {
     const byMonth = new Map<string, number>()
     for (const m of months) byMonth.set(m.key, 0)
 
-    const dead = animals.filter(
-      (animal) => animal.status === 'muerto' && isDateInMonthBuckets(animal.statusAt, monthKeys),
-    )
+    const dead = animals.filter((animal) => animal.status === 'muerto' && inPeriod(animal.statusAt))
     for (const a of dead) {
       if (a.statusAt) {
         const d = new Date(a.statusAt)
@@ -872,7 +926,7 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
     }
 
     return { byMonth, total: dead.length }
-  }, [animals, months, monthKeys])
+  }, [animals, months, inPeriod])
 
   // ── Actividad reproductiva ──
   const reproductiveStats = useMemo(() => {
@@ -885,7 +939,7 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
 
     for (const breeding of breedings) {
       for (const info of breeding.femaleBreedingInfo) {
-        if (info.pregnancyConfirmedDate) {
+        if (info.pregnancyConfirmedDate && inPeriod(info.pregnancyConfirmedDate)) {
           const date = new Date(info.pregnancyConfirmedDate)
           const key = `${date.getFullYear()}-${date.getMonth()}`
           const current = pregnanciesByMonth.get(key)
@@ -898,7 +952,7 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
           : isFailed && breeding.updatedAt
             ? new Date(breeding.updatedAt)
             : null
-        if (isFailed && failedDate && !Number.isNaN(failedDate.getTime())) {
+        if (isFailed && failedDate && inPeriod(failedDate)) {
           const key = `${failedDate.getFullYear()}-${failedDate.getMonth()}`
           const current = failedBreedingsByMonth.get(key)
           if (current !== undefined) failedBreedingsByMonth.set(key, current + 1)
@@ -907,7 +961,7 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
     }
 
     return { pregnanciesByMonth, failedBreedingsByMonth }
-  }, [breedings, months])
+  }, [breedings, months, inPeriod])
 
   const monthlySalesData = useMemo<MonthlySalesPoint[]>(
     () =>
@@ -966,131 +1020,176 @@ const StatisticsTab: React.FC<StatisticsTabProps> = ({ animals: animalsProp }) =
   const maxBuyerAmount = Math.max(...salesStats.topBuyers.map(([, v]) => v.amount), 1)
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4 pt-3">
+      <section className="rounded-2xl border border-green-800 bg-green-900 p-5 text-white sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h2 className="text-base font-semibold text-green-50">Inventario actual</h2>
+          {farmOverview && (
+            <span className="text-sm text-green-100">
+              {[farmOverview.name, farmOverview.location].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </div>
+        <p className="mt-2 flex flex-wrap items-baseline gap-2">
+          <strong className="text-4xl font-semibold tracking-tight tabular-nums">
+            {weightStats.activeCount}
+          </strong>
+          <span>animales activos</span>
+        </p>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/20 pt-3 text-sm text-green-50">
+          <span>
+            Listos para venta <strong>{animals.filter(isAvailableToSale).length}</strong>
+          </span>
+          {farmOverview && (
+            <>
+              <span>
+                Áreas <strong>{farmOverview.areas}</strong>
+              </span>
+              <span>
+                Colaboradores activos <strong>{farmOverview.collaborators}</strong>
+              </span>
+            </>
+          )}
+        </div>
+      </section>
+      {expenseFarmId && <FarmInventorySummary />}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">Estadísticas</h2>
-          <p className="text-xs text-gray-500">
-            Ventas y movimientos corresponden al periodo elegido; el inventario muestra su estado
-            actual.
-          </p>
+          <h2 className="text-lg font-semibold text-gray-900">Resultados del periodo</h2>
+          <p className="text-sm text-gray-500">{periodLabel}</p>
         </div>
-        <div
-          className="inline-flex w-full rounded-lg border border-gray-200 bg-white p-1 sm:w-auto"
-          aria-label="Periodo de las gráficas"
+        <select
+          aria-label="Periodo de las estadísticas"
+          value={period}
+          onChange={(event) => setPeriod(event.target.value as StatisticsPeriod)}
+          className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 focus-visible:outline-green-700 sm:w-auto"
         >
-          {(
-            [
-              [6, '6 meses'],
-              [12, '1 año'],
-              [24, '2 años'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setPeriod(value)}
-              aria-pressed={period === value}
-              className={`min-h-11 flex-1 rounded-md px-3 text-sm font-medium transition-colors sm:flex-none ${
-                period === value
-                  ? 'bg-green-600 text-white shadow-sm'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-              }`}
-            >
+          {Object.entries(periods).map(([key, label]) => (
+            <option key={key} value={key}>
               {label}
-            </button>
+            </option>
           ))}
-        </div>
+        </select>
       </div>
+      {period === 'custom' && (
+        <div className="flex flex-wrap gap-3">
+          <label className="grid gap-1 text-sm">
+            Desde
+            <input
+              type="date"
+              className="min-h-11 rounded-lg border bg-white px-3"
+              value={customStart}
+              max={customEnd || today}
+              onChange={(e) => setCustomStart(e.target.value)}
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Hasta
+            <input
+              type="date"
+              className="min-h-11 rounded-lg border bg-white px-3"
+              value={customEnd}
+              min={customStart}
+              max={today}
+              onChange={(e) => setCustomEnd(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
 
-      {/* Resumen rápido */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500">Animales activos · Actual</p>
-          <p className="text-2xl font-bold text-gray-900">{weightStats.activeCount}</p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500">Listos para venta · Actual</p>
-          <p className="text-2xl font-bold text-gray-900">
-            {animals.filter(isAvailableToSale).length}
-          </p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500">Ventas completadas · {periodLabel}</p>
-          <p className="text-2xl font-bold text-gray-900">{salesStats.count}</p>
-          <p className="text-xs text-green-600 font-medium">
+      <div
+        className={`grid gap-3 sm:grid-cols-2 ${expenseFarmId ? 'xl:grid-cols-4' : 'lg:grid-cols-[2fr_1fr_1fr]'}`}
+      >
+        <section className="rounded-xl border border-green-200 bg-white p-4 sm:col-span-1">
+          <h3 className="text-sm font-medium text-green-800">Ingresos por venta de animales</h3>
+          <p className="mt-1 text-2xl font-semibold tracking-tight text-green-900">
             {formatPrice(salesStats.totalAmount)}
           </p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500">Nacimientos · {periodLabel}</p>
-          <p className="text-2xl font-bold text-gray-900">{birthStats.totalBirths}</p>
-          <p className="text-xs text-blue-600 font-medium">
-            {birthStats.survivalRate.toFixed(0)}% supervivencia
+          <p className="mt-2 text-sm text-gray-600">
+            {salesStats.count} ventas · {salesStats.totalAnimals} animales vendidos
           </p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-4">
-          <p className="text-xs text-gray-500">Muertes · {periodLabel}</p>
-          <p className="text-2xl font-bold text-gray-900">{deathStats.total}</p>
-        </div>
-      </div>
-
-      {/* KPIs ventas */}
-      <div className="bg-white rounded-lg shadow p-4">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-1">
-          <h3 className="text-sm font-medium text-gray-700">Resumen de ventas</h3>
-          <p className="text-xs text-gray-500">{periodLabel}</p>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <p className="text-xs text-gray-500">Animales vendidos</p>
-            <p className="text-xl font-bold text-gray-900">{salesStats.totalAnimals}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-500">Kg vendidos</p>
-            <p className="text-xl font-bold text-gray-900">{formatWeight(salesStats.totalKg)}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-500">Ingresos</p>
-            <p className="text-xl font-bold text-green-600">
-              {formatPrice(salesStats.totalAmount)}
+        </section>
+        {expenseFarmId && (
+          <section className="rounded-xl border border-amber-200 bg-white p-4">
+            <h3 className="text-sm font-medium text-amber-900">Gastos de la granja</h3>
+            {expenses.error ? (
+              <p role="alert" className="mt-2 text-sm">
+                Error al cargar gastos.{' '}
+                <button type="button" onClick={expenses.reload} className="underline">
+                  Reintentar
+                </button>
+              </p>
+            ) : !periodExpenses ? (
+              <p role="status">Cargando gastos…</p>
+            ) : !months.length ? (
+              <p>—</p>
+            ) : (
+              <>
+                <p className="mt-1 text-2xl font-semibold tracking-tight">
+                  {formatPrice(periodExpenses.reduce((sum, row) => sum + row.amountCents, 0))}
+                </p>
+                <p className="mt-2 text-sm text-gray-600">
+                  {periodExpenses.length}{' '}
+                  {periodExpenses.length === 1 ? 'gasto registrado' : 'gastos registrados'}
+                </p>
+              </>
+            )}
+          </section>
+        )}
+        <section className="rounded-xl border border-gray-200 bg-white p-4">
+          <h3 className="text-sm font-medium text-gray-600">Partos registrados</h3>
+          <p className="mt-1 text-2xl font-semibold">{birthStats.totalBirths}</p>
+          {birthStats.offspringCount > 0 && (
+            <p className="mt-2 text-sm text-gray-600">
+              {birthStats.offspringCount} crías · {birthStats.survivalRate.toFixed(0)}% activas hoy
             </p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-500">Precio promedio / kg</p>
-            <p className="text-xl font-bold text-gray-900">
-              {formatPrice(salesStats.avgPricePerKg)}
-            </p>
+          )}
+        </section>
+        <section className="rounded-xl border border-gray-200 bg-white p-4">
+          <h3 className="text-sm font-medium text-gray-600">Muertes registradas</h3>
+          <p className="mt-1 text-2xl font-semibold">{deathStats.total}</p>
+        </section>
+      </div>
+      <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-semibold">Evolución mensual</h3>
+          <div role="group" aria-label="Indicador de la gráfica" className="flex flex-wrap gap-1">
+            {(
+              [
+                ['sales', 'Ventas'],
+                ['price', 'Precio por kg'],
+                ['activity', 'Actividad del hato'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={chart === key}
+                onClick={() => setChart(key)}
+                className={`min-h-10 rounded-full px-3 text-sm font-medium ${chart === key ? 'bg-green-100 text-green-900' : 'text-gray-600 hover:bg-gray-100'}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
-      </div>
-
-      {/* Ventas por mes — evolución de kg e ingresos */}
-      <div className="bg-white rounded-lg shadow p-4">
-        <h3 className="text-sm font-medium text-gray-700 mb-1">Evolución mensual de ventas</h3>
-        <p className="text-xs text-gray-500 mb-3">
-          Compara kilos vendidos e ingresos durante el periodo seleccionado.
-        </p>
-        <SalesLineChart data={monthlySalesData} />
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4">
-        <h3 className="text-sm font-medium text-gray-700 mb-1">
-          Precio promedio de venta por kilo
-        </h3>
-        <p className="text-xs text-gray-500 mb-3">
-          Promedio ponderado mensual; los meses sin ventas no muestran un punto.
-        </p>
-        <PriceLineChart data={monthlySalesData} />
-      </div>
-
-      <div className="bg-white rounded-lg shadow p-4">
-        <h3 className="text-sm font-medium text-gray-700 mb-1">Actividad del hato por mes</h3>
-        <p className="text-xs text-gray-500 mb-3">
-          Nacimientos, muertes, gestaciones confirmadas y montas diagnosticadas sin gestación.
-        </p>
-        <ActivityLineChart data={monthlyActivityData} />
-      </div>
+        {chart === 'activity' ? (
+          <ActivityLineChart data={monthlyActivityData} />
+        ) : (
+          <>
+            <p className="mb-4 text-sm text-gray-600">
+              {formatWeight(salesStats.totalKg)} vendidos
+              {salesStats.totalKg > 0 &&
+                ` · ${formatPrice(salesStats.avgPricePerKg)} por kg en promedio`}
+            </p>
+            {chart === 'sales' ? (
+              <SalesLineChart data={monthlySalesData} />
+            ) : (
+              <PriceLineChart data={monthlySalesData} />
+            )}
+          </>
+        )}
+      </section>
 
       <FemaleProductivitySection ranking={femaleProductivityRanking} animals={animals} />
 

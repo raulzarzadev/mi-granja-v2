@@ -956,3 +956,58 @@ describe('create_area', () => {
     )
   })
 })
+
+it('confirma compras, consumos, reparaciones y traslados sin duplicar documentos', async () => {
+  const store = database({
+    'farms/farm': { currency: 'EUR', areas: [{ id: 'north', name: 'Norte', isActive: true }] },
+    'animals/a': { farmId: 'farm', animalNumber: 'A7', status: 'activo' },
+  })
+  const manager = {
+    ...scope,
+    financial: true,
+    permissions: [...scope.permissions, { module: 'areas', actions: ['read'] }] as FarmPermission[],
+  }
+  const prepare = (type: string, payload: unknown) =>
+    createAiProposal({
+      ...manager,
+      conversationId: 'chat',
+      action: { type, payload, summary: 'Revisar' },
+    })
+  const confirm = (proposal: { id: string }) =>
+    confirmAiProposal({ ...manager, proposalId: proposal.id, revision: 1 })
+  const date = '2026-10-31'
+  const product = { product: 'Maíz', unit: 'kg', category: 'feed', date }
+  const buy = await prepare('purchase_supply', { ...product, amount: 123.45, quantity: 10 })
+  expect(buy.summary).toContain('EUR')
+  await expect(
+    confirmAiProposal({ ...scope, proposalId: buy.id, revision: 1 }),
+  ).rejects.toMatchObject({ status: 403 })
+  await confirm(buy)
+  await confirm(buy)
+  expect(store.get('expenses/' + buy.id).amountCents).toBe(12345)
+  expect(store.get('supplies/' + buy.id).stockMilli).toBe(10000)
+  await expect(
+    prepare('move_supply', { ...product, kind: 'consumption', quantity: 11 }),
+  ).rejects.toThrow(/existencias/)
+  await confirm(await prepare('move_supply', { ...product, kind: 'consumption', quantity: 2 }))
+  expect(store.get('supplies/' + buy.id).stockMilli).toBe(8000)
+  const machine = await prepare('purchase_equipment', {
+    date,
+    kind: 'machinery',
+    name: 'Tractor',
+    amount: 500,
+  })
+  await confirm(machine)
+  const repair = await prepare('record_expense', {
+    date,
+    category: 'repairs',
+    equipmentName: 'Tractor',
+    concept: 'Motor',
+    amount: 20,
+  })
+  await confirm(repair)
+  expect(store.get('expenses/' + repair.id).repairEquipmentId).toBe(machine.id)
+  expect(store.get('equipment/' + machine.id).purchaseExpenseId).toBe(machine.id)
+  await confirm(await prepare('move_animal_area', { animalRefs: ['A7'], areaName: 'Norte' }))
+  expect(store.get('animals/a').currentAreaId).toBe('north')
+})

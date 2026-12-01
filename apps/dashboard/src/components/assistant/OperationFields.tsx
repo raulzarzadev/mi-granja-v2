@@ -63,6 +63,11 @@ const supportedEditors: Record<OperationAction['type'], true> = {
   create_sale: true,
   create_reminder: true,
   create_area: true,
+  record_expense: true,
+  purchase_supply: true,
+  move_supply: true,
+  purchase_equipment: true,
+  move_animal_area: true,
 }
 const inputClass =
   'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-green-700 disabled:opacity-50'
@@ -87,6 +92,12 @@ export default function OperationFields({ draft, onChange, disabled, farmId }: P
       payload: {
         ...payload,
         [name]: value,
+        ...(draft.type === 'move_supply' && name === 'kind' && value !== 'sale'
+          ? { amount: undefined }
+          : {}),
+        ...(draft.type === 'record_expense' && name === 'category' && value !== 'repairs'
+          ? { equipmentName: undefined }
+          : {}),
         ...(name === 'gender' && value === 'hembra' ? { isBreedingMale: false } : {}),
       },
     })
@@ -99,7 +110,12 @@ export default function OperationFields({ draft, onChange, disabled, farmId }: P
         <textarea
           id={`${id}-${name}`}
           value={asString(payload[name])}
-          onChange={(event) => set(name, event.target.value)}
+          onChange={(event) =>
+            set(
+              name,
+              name === 'equipmentName' && !event.target.value ? undefined : event.target.value,
+            )
+          }
           rows={3}
           className={inputClass}
         />
@@ -107,7 +123,12 @@ export default function OperationFields({ draft, onChange, disabled, farmId }: P
         <input
           id={`${id}-${name}`}
           value={asString(payload[name])}
-          onChange={(event) => set(name, event.target.value)}
+          onChange={(event) =>
+            set(
+              name,
+              name === 'equipmentName' && !event.target.value ? undefined : event.target.value,
+            )
+          }
           className={inputClass}
         />
       )}
@@ -386,6 +407,61 @@ export default function OperationFields({ draft, onChange, disabled, farmId }: P
           {select('reminderType', 'Tipo', reminder_type_labels)}
           {refs('animalRefs', 'Animales (opcional)', true)}
           {text('description', 'Descripción (opcional)', true)}
+        </>
+      )}
+      {['record_expense', 'purchase_equipment', 'move_supply', 'purchase_supply'].includes(
+        draft.type,
+      ) && date('date', 'Fecha')}
+      {['record_expense', 'purchase_equipment', 'purchase_supply'].includes(draft.type) &&
+        number('amount', 'Monto')}
+      {draft.type === 'record_expense' && (
+        <>
+          {select('category', 'Categoría', {
+            labor: 'Sueldos',
+            vet: 'Veterinario',
+            transport: 'Transporte',
+            other_expense: 'Otro',
+            repairs: 'Reparaciones',
+          })}
+          {text('concept', 'Concepto')}
+          {payload.category === 'repairs' && text('equipmentName', 'Equipo reparado (opcional)')}
+        </>
+      )}
+      {draft.type === 'purchase_equipment' && (
+        <>
+          {text('name', 'Nombre del equipo')}
+          {select('kind', 'Tipo de equipo', {
+            machinery: 'Maquinaria',
+            tool: 'Herramientas',
+            infrastructure: 'Infraestructura',
+          })}
+        </>
+      )}
+      {(draft.type === 'move_supply' || draft.type === 'purchase_supply') && (
+        <>
+          {draft.type === 'move_supply' &&
+            select('kind', 'Movimiento', {
+              entry: 'Entrada',
+              consumption: 'Consumo',
+              sale: 'Venta',
+            })}
+          {select('category', 'Categoría', {
+            feed: 'Alimento',
+            medicine: 'Medicamentos',
+            ...(draft.type === 'move_supply' ? { other: 'Otro' } : {}),
+          } as Record<string, string>)}
+          {draft.type === 'move_supply' &&
+            payload.kind === 'sale' &&
+            number('amount', 'Importe total de la venta')}
+          {text('product', 'Producto')}
+          {number('quantity', 'Cantidad')}
+          {select('unit', 'Unidad', { kg: 'kg', L: 'L', unidad: 'Unidad' })}
+        </>
+      )}
+      {draft.type === 'move_animal_area' && (
+        <>
+          {refs('animalRefs', 'Animales', true)}
+          {text('areaName', 'Área de destino')}
         </>
       )}
       {draft.type === 'create_area' && (

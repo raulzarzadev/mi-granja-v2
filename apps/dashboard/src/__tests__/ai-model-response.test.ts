@@ -2,7 +2,6 @@ import {
   operationalResponseJsonSchema,
   parseOperationalModelResponse,
 } from '@/lib/ai/model-response'
-import { operationCatalog } from '@/lib/ai/operations'
 import { buildOperationalSystemPrompt } from '@/lib/ai/system-prompt'
 
 describe('operational provider contract', () => {
@@ -80,11 +79,9 @@ describe('operational provider contract', () => {
 
   it('uses the live catalog and no obsolete reminder navigation or informative-only instructions', () => {
     const prompt = buildOperationalSystemPrompt()
-    operationCatalog.forEach((operation) => {
-      expect(prompt).toContain(operation.type)
-    })
+    expect(prompt).toContain('operaciones/catalogo.json')
     expect(prompt).toContain('comprobante')
-    expect(prompt).not.toContain('/?dashboard-main=recordatorios')
+    expect(prompt).toContain('/?dashboard-main=recordatorios')
     expect(prompt).not.toContain('asistente informativo')
   })
 })

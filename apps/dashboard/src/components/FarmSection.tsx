@@ -18,7 +18,7 @@ import { useFarmMembers } from '@/hooks/useFarmMembers'
 import { useMyInvitations } from '@/hooks/useMyInvitations'
 import { formatDate, toDate } from '@/lib/dates'
 import { FarmCollaborator } from '@/types/collaborators'
-import { FARM_AREA_TYPES, Farm, FarmInvitation } from '@/types/farm'
+import { Farm, FarmInvitation } from '@/types/farm'
 import BackupSection from './BackupSection'
 import BreedingConfigTab from './BreedingConfigTab'
 import MigrationBanner from './billing/MigrationBanner'
@@ -201,68 +201,17 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
     {
       label: '📊 Estadísticas',
       content: (
-        <div className="space-y-8">
-          <div className="space-y-4">
-            {currentFarm?.description && (
-              <p className="text-gray-600 text-sm">{currentFarm.description}</p>
-            )}
-            {currentFarm?.location?.city && (
-              <p className="text-sm text-gray-500">
-                <EmojiIcon emoji="📍" /> {currentFarm.location.city}
-                {currentFarm.location.state && `, ${currentFarm.location.state}`}
-              </p>
-            )}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="bg-white rounded-lg shadow p-4 flex items-center gap-3">
-                <span className="text-2xl">
-                  <EmojiIcon emoji="⛳" />
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Áreas</p>
-                  <p className="text-xl font-bold text-gray-900">{areaStats.total}</p>
-                </div>
-              </div>
-              <div className="bg-white rounded-lg shadow p-4 flex items-center gap-3">
-                <span className="text-2xl">
-                  <EmojiIcon emoji="👷" />
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Colaboradores</p>
-                  <p className="text-xl font-bold text-gray-900">
-                    {collaboratorStats.total}
-                    {collaboratorStats.pending > 0 && (
-                      <span className="text-sm font-normal text-orange-600 ml-1">
-                        +{collaboratorStats.pending}
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </div>
-              {Object.entries(areaStats.byType)
-                .slice(0, 2)
-                .map(([type, count]) => {
-                  const typeInfo = FARM_AREA_TYPES.find((t) => t.value === type)
-                  return (
-                    <div
-                      key={type}
-                      className="bg-white rounded-lg shadow p-4 flex items-center gap-3"
-                    >
-                      <span className="text-2xl">
-                        <EmojiIcon emoji={typeInfo?.icon || '📍'} />
-                      </span>
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">
-                          {typeInfo?.label || type}
-                        </p>
-                        <p className="text-xl font-bold text-gray-900">{count}</p>
-                      </div>
-                    </div>
-                  )
-                })}
-            </div>
-          </div>
-          <StatisticsTab />
-        </div>
+        <StatisticsTab
+          expenseFarmId={canAccessExpenses ? currentFarm?.id : undefined}
+          farmOverview={{
+            name: currentFarm?.name,
+            location: [currentFarm?.location?.city, currentFarm?.location?.state]
+              .filter(Boolean)
+              .join(', '),
+            areas: areaStats.total,
+            collaborators: activeColaborators.length,
+          }}
+        />
       ),
     },
     {

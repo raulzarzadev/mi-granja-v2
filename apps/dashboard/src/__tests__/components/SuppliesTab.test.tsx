@@ -46,13 +46,15 @@ it('muestra unidades por producto y consumo, sin mezclar existencias incompatibl
   expect(screen.getByText('75 kg')).toBeInTheDocument()
   expect(screen.getByText('0 L')).toBeInTheDocument()
   expect(screen.getByText('−25 kg')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Consumo de Desparasitante' })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Consumo de Maíz' }))
+  expect(screen.getByRole('button', { name: 'Salida de Desparasitante' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Salida de Maíz' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Consumo en la granja' }))
   expect(screen.getByRole('dialog')).toHaveTextContent('consumption Maíz')
 })
 it('registrar compra reutiliza el formulario de gasto', () => {
   render(<SuppliesTab />)
-  fireEvent.click(screen.getByRole('button', { name: /Registrar compra/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Registrar entrada/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Compra · registrar gasto/ }))
   expect(screen.getByRole('dialog')).toHaveTextContent('Compra de alimento')
 })
 it('un error de lectura no presenta saldos como cero y perder acceso oculta datos', () => {
@@ -62,5 +64,5 @@ it('un error de lectura no presenta saldos como cero y perder acceso oculta dato
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   allowed = false
   view.rerender(<SuppliesTab />)
-  expect(screen.queryByRole('button', { name: /Registrar compra/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Registrar entrada/ })).not.toBeInTheDocument()
 })

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { SupplyDomainError } from '@mi-granja/shared/lib/supplies'
 import {
   type DocumentData,
   type Firestore,
@@ -13,6 +14,7 @@ import {
   validateAnimalRegistration,
 } from '@/lib/domain/animal-registration-service'
 import {
+  animalAreaAssignment,
   buildFarmArea,
   farm_area_type_labels,
   normalizeAreaName,
@@ -39,6 +41,7 @@ import {
 import type { BreedingRecord } from '@/types/breedings'
 import { generateBreedingId } from '@/types/breedings'
 import type { FarmArea, FarmPermission } from '@/types/farm'
+import { buildInventoryPlan, type FarmActionPlan, isInventoryAction } from './inventory-plan'
 import {
   type AnimalGroup,
   MAX_GROUP_ANIMALS,
@@ -58,7 +61,7 @@ export class AiProposalError extends Error {
     super(message)
   }
 }
-type Scope = { userId: string; farmId: string; permissions: FarmPermission[] }
+type Scope = { financial?: boolean; userId: string; farmId: string; permissions: FarmPermission[] }
 type FarmState = {
   animals: Animal[]
   breedings: BreedingRecord[]
@@ -127,6 +130,13 @@ function dates(value: unknown): any {
 function checkPermissions(scope: Scope, action: Pick<OperationAction, 'type'>) {
   const allowed = (module: FarmPermission['module'], permission: 'create' | 'update' | 'read') =>
     hasPermission(scope.permissions, module, permission)
+  if (isInventoryAction(action.type)) {
+    if (!scope.financial)
+      throw new AiProposalError('No tienes permiso para gestionar gastos e inventario.', 403)
+    return
+  }
+  if (action.type === 'move_animal_area' && !allowed('areas', 'read'))
+    throw new AiProposalError('No tienes acceso a las áreas.', 403)
   // Recordatorios y áreas no son movimientos de animales: tienen su propio módulo.
   if (action.type === 'create_reminder') {
     if (!allowed('reminders', 'create'))
@@ -164,10 +174,10 @@ function checkPermissions(scope: Scope, action: Pick<OperationAction, 'type'>) {
       403,
     )
 }
-export function availableOperationCatalog(permissions: FarmPermission[]) {
+export function availableOperationCatalog(permissions: FarmPermission[], financial = false) {
   return operationCatalog.filter((entry) => {
     try {
-      checkPermissions({ userId: '', farmId: '', permissions }, { type: entry.type })
+      checkPermissions({ userId: '', farmId: '', financial, permissions }, { type: entry.type })
       return true
     } catch {
       return false
@@ -191,15 +201,24 @@ async function readState(
   tx?: Transaction,
   includeBreeding = true,
   includeFarm = false,
+  action?: OperationAction,
 ): Promise<FarmState> {
-  const queries = (includeBreeding ? ['animals', 'breedingRecords'] : ['animals']).map((name) =>
-    db.collection(name).where('farmId', '==', farmId),
-  )
+  const inventory = action && isInventoryAction(action.type)
+  const collections = inventory
+    ? action.type === 'move_supply' || action.type === 'purchase_supply'
+      ? ['supplies']
+      : action.type === 'record_expense' && action.payload.equipmentName
+        ? ['equipment']
+        : []
+    : includeBreeding
+      ? ['animals', 'breedingRecords']
+      : ['animals']
+  const queries = collections.map((name) => db.collection(name).where('farmId', '==', farmId))
   const snapshots = await Promise.all(queries.map((query) => (tx ? tx.get(query) : query.get())))
   const raw = new Map<string, DocumentData | null>()
   const rows = snapshots.map((snapshot, i) =>
     snapshot.docs.map((doc) => {
-      raw.set(`${i === 0 ? 'animals' : 'breedingRecords'}/${doc.id}`, doc.data())
+      raw.set(`${collections[i]}/${doc.id}`, doc.data())
       return { ...dates(doc.data()), id: doc.id }
     }),
   )
@@ -218,13 +237,16 @@ async function readState(
     )
     .digest('hex')
   return {
-    animals: rows[0] as Animal[],
+    animals: inventory ? [] : (rows[0] as Animal[]),
     breedings: (rows[1] ?? []) as BreedingRecord[],
     fingerprint,
     raw,
   }
 }
-const readsFarm = (action: OperationAction) => action.type === 'create_area'
+const readsFarm = (action: OperationAction) =>
+  action.type === 'create_area' ||
+  action.type === 'move_animal_area' ||
+  isInventoryAction(action.type)
 const readsBreeding = (action: OperationAction) =>
   ['create_breeding', 'register_birth', 'confirm_pregnancy', 'finish_breeding'].includes(
     action.type,
@@ -287,6 +309,7 @@ type ExecutionPlan = {
   /** Documento nuevo que no es un movimiento de animales (p. ej. recordatorio). */
   document?: { path: string; data: Record<string, unknown>; href: string }
   /** Área nueva que se agrega al arreglo `areas` de la granja. */
+  farmMovement?: FarmActionPlan
   area?: FarmArea
 }
 async function buildOperationPlan(
@@ -324,6 +347,56 @@ async function buildOperationPlan(
   )
   const date = (value: string, time?: string) => operationDate(value, timeZone, time)
   switch (action.type) {
+    case 'record_expense':
+    case 'purchase_supply':
+    case 'move_supply':
+    case 'purchase_equipment':
+      return {
+        ids: [],
+        farmMovement: await buildInventoryPlan(
+          action,
+          state.raw,
+          scope,
+          id,
+          date(action.payload.date),
+        ),
+      }
+    case 'move_animal_area': {
+      const areas = (state.raw.get(`farms/${scope.farmId}`)?.areas ?? []) as FarmArea[]
+      const matching = areas.filter(
+        (area) =>
+          area.isActive !== false &&
+          normalizeAreaName(area.name) === normalizeAreaName(action.payload.areaName),
+      )
+      if (matching.length !== 1)
+        throw new AiProposalError(
+          'Indica el nombre exacto de un área activa y única de esta granja.',
+        )
+      const area = matching[0]
+      const ids = resolveMany(state, action.payload.animalRefs)
+      const animals = state.animals.filter((animal) => ids.includes(animal.id))
+      if (
+        animals.some(
+          (animal) => animal.currentAreaId === area.id || (animal.status ?? 'activo') !== 'activo',
+        )
+      )
+        throw new AiProposalError(
+          'Selecciona animales activos que estén fuera del área de destino.',
+        )
+      const now = new Date()
+      return {
+        ids: animals.map((a) => a.id),
+        farmMovement: {
+          href: '/?dashboard-main=granja&farm-tabs=areas',
+          summary: `${animals.map((a) => a.animalNumber).join(', ')} → ${area.name}`,
+          changes: animals.map((animal) => ({
+            path: `animals/${animal.id}`,
+            create: false,
+            data: { ...animalAreaAssignment(area.id, now), updatedAt: now },
+          })),
+        },
+      }
+    }
     case 'create_animal': {
       const p = action.payload
       const input: AnimalRegistrationInput = {
@@ -595,13 +668,22 @@ async function planOperation(...args: Parameters<typeof buildOperationPlan>) {
     return await buildOperationPlan(...args)
   } catch (error) {
     if (error instanceof AiProposalError) throw error
-    if (error instanceof Error && error.constructor === Error)
+    if (
+      error instanceof SupplyDomainError ||
+      (error instanceof Error && error.constructor === Error)
+    )
       throw new AiProposalError(error.message)
     throw error
   }
 }
 function describe(action: OperationAction, execution: ExecutionPlan, state: FarmState) {
   const title = operationCatalog.find((item) => item.type === action.type)!.title
+  if (execution.farmMovement)
+    return {
+      title,
+      summary: execution.farmMovement.summary,
+      effects: [execution.farmMovement.summary],
+    }
   const details = execution.plan?.record.details ?? execution.central?.details ?? {}
   const labels = Object.entries(details).map(([key, value]) => `${key}: ${String(value)}`)
   const numbers = execution.ids
@@ -714,6 +796,7 @@ export async function createAiProposal(
   if (!params.conversationId?.trim() || params.conversationId.length > 200)
     throw new AiProposalError('Conversación requerida.')
   const action = operationActionSchema.parse(params.action)
+  checkPermissions(params, action)
   const db = getAdminFirestore(),
     ref = db.collection(COLLECTION).doc()
   const state = await readState(
@@ -722,6 +805,7 @@ export async function createAiProposal(
     undefined,
     readsBreeding(action) && hasPermission(params.permissions, 'breeding', 'read'),
     readsFarm(action),
+    action,
   )
   const timeZone = params.timeZone || 'UTC'
   const execution = await planOperation(params, action, state, ref.id, timeZone)
@@ -772,6 +856,7 @@ export async function reviseAiProposal(
       tx,
       readsBreeding(action) && hasPermission(params.permissions, 'breeding', 'read'),
       readsFarm(action),
+      action,
     )
     const execution = await planOperation(params, action, state, ref.id, proposal!.timeZone)
     const revised = {
@@ -823,6 +908,7 @@ export async function confirmAiProposal(
       tx,
       readsBreeding(proposal!.action) && hasPermission(params.permissions, 'breeding', 'read'),
       readsFarm(proposal!.action),
+      proposal!.action,
     )
     if (state.fingerprint !== proposal!.fingerprint) {
       tx.update(ref, { status: 'conflict' })
@@ -868,7 +954,12 @@ export async function confirmAiProposal(
       state.raw.set(created[i].path, null)
     }
     let record: AnimalRecord | undefined
-    if (execution.document) {
+    if (execution.farmMovement) {
+      for (const change of execution.farmMovement.changes) {
+        if (change.create) tx.create(db.doc(change.path), clean(change.data))
+        else tx.update(db.doc(change.path), clean(change.data))
+      }
+    } else if (execution.document) {
       // ID estable de la propuesta: un reintento no puede crear un segundo documento.
       tx.create(db.doc(execution.document.path), clean(execution.document.data))
     } else if (execution.area) {
@@ -974,6 +1065,7 @@ export async function confirmAiProposal(
       recordId: ref.id,
       message: `${proposal!.title}: guardado.`,
       href:
+        execution.farmMovement?.href ??
         execution.document?.href ??
         (execution.area
           ? '/?dashboard-main=animales&animals-section=areas'

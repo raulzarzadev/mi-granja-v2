@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
             source: '/google.firestore.v1.Firestore/:path*',
             destination: `http://127.0.0.1:${process.env.NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_PORT || 8180}/google.firestore.v1.Firestore/:path*`,
           },
+          // Las transacciones usan RPC REST (batchGet y commit), además de WebChannel.
+          {
+            source: '/v1/projects/:path*',
+            destination: `http://127.0.0.1:${process.env.NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_PORT || 8180}/v1/projects/:path*`,
+          },
           {
             source: '/v0/b/:path*',
             destination: `http://127.0.0.1:${process.env.NEXT_PUBLIC_FIREBASE_STORAGE_EMULATOR_PORT || 9399}/v0/b/:path*`,

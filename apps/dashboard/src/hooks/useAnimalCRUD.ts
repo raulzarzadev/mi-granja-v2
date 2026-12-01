@@ -40,6 +40,7 @@ import {
   buildRegisteredAnimal,
   validateAnimalRegistration,
 } from '@/lib/domain/animal-registration-service'
+import { animalAreaAssignment } from '@/lib/domain/farm-area-service'
 import { db } from '@/lib/firebase'
 import {
   Animal,
@@ -936,10 +937,7 @@ export const useAnimalCRUD = () => {
     const nextAreaId = areaId || null
     const animal = animals.find((a) => a.id === animalId)
     if (!options?.force && animal && (animal.currentAreaId ?? null) === nextAreaId) return
-    await update(animalId, {
-      currentAreaId: nextAreaId,
-      currentAreaAssignedAt: nextAreaId ? new Date() : null,
-    })
+    await update(animalId, animalAreaAssignment(nextAreaId))
   }
 
   return {

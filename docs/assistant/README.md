@@ -36,10 +36,10 @@ Esta carpeta es la entrada única para el diseño del asistente. Los tipos, vali
 
 | Área | Implementado en esta versión | Límite o comprobación pendiente |
 | --- | --- | --- |
-| Conocimiento | `buildAiKnowledge` publica documentos por tema, instante, fuentes, permisos, cobertura y cursores; vuelve a leer Firestore en cada consulta | Lee las fuentes completas antes de paginar la respuesta; `read_document` permite hasta cuatro pasos de recuperación controlada; no hay búsqueda vectorial ni archivos arbitrarios |
+| Conocimiento | `buildAiKnowledge` publica documentos por tema, instante, fuentes, permisos, cobertura y cursores; vuelve a leer Firestore en cada consulta | Gastos directos, existencias, equipamiento y áreas se consultan bajo demanda según los permisos. Las fuentes ganaderas se leen antes de paginar la respuesta; `read_document` permite hasta cuatro pasos de recuperación controlada; no hay búsqueda vectorial ni archivos arbitrarios |
 | Historial real | Integra `animals.records`, `animalRecords` y comprobantes `recordMovements`, deduplica por ID e interpreta reversiones | Una fuente que falle hace fallar la consulta; no se presenta como resultado vacío |
 | Fechas | Días de negocio calculados con zona efectiva: configuración de granja, zona válida del navegador o fallback UTC | Revisar con usuarios la zona de cada granja y probar cambios de día; UTC es un fallback explícito |
-| Catálogo | Operaciones versionadas en `lib/ai/operations.ts` (flujo versión 4: `register_health` admite varias categorías); catálogo visible filtrado por permisos; `system-prompt.ts` indica cuándo enviar `categories` | Cada nueva acción exige esquema, servicio, documentación y pruebas; no puede agregarse solo al prompt |
+| Catálogo | Operaciones versionadas en `lib/ai/operations.ts` (flujo versión 5: `register_health` admite varias categorías); catálogo visible filtrado por permisos; `system-prompt.ts` indica cuándo enviar `categories` | Cada nueva acción exige esquema, servicio, documentación y pruebas; no puede agregarse solo al prompt |
 | Propuestas | `aiActionProposals` en servidor, usuario/granja/conversación, revisión, caducidad de 15 minutos y huella de estado | Las conversaciones locales no son la autoridad del estado de la propuesta |
 | Revisión | Tarjetas `ProposalCard` y editor tipado `OperationFields` en el modal compartido; resumen y efectos obtenidos del servidor | Esta entrega no monta todos los formularios originales dentro del chat. Reutiliza los servicios de dominio que también consume la UI; la equivalencia debe comprobarse por acción |
 | Ejecución | Revalida permisos, revisión, versión, datos actuales y comprobante dentro de la transacción; aplica servicios compartidos | Confirmar en emulador los casos de concurrencia, conectividad, reversión y permisos de las once operaciones |
@@ -278,3 +278,9 @@ La nueva sección Granja → Insumos mide existencias generales y entradas/consu
 ### 2026-11-30 — Equipamiento y fotos de registros
 
 Se agrega Granja → Equipamiento: maquinaria/herramientas/infraestructura, con estado manual, fecha opcional, serie, notas y fotos. La compra se crea con el gasto en writeFarmExpense y se enlaza recíprocamente; editar gasto no duplica ficha ni costos y eliminar la compra conserva el equipo sin ese vínculo. Las reparaciones usan repairEquipmentId y se consultan desde expenses. Se permite alta de lo existente sin gasto. Los respaldos validan y remapean ambas referencias, fotos y fechas. Gastos, Insumos y Equipamiento admiten hasta 12 fotos optimizadas por el cargador compartido, con URLs y guardado explícito; reglas Storage aíslan archivos nuevos por usuario. No hay nuevas acciones ni fuentes visuales habilitadas para el asistente: no analizar fotos ni afirmar compras/reparaciones guardadas sin comprobante. Contratos: [Equipamiento](../features/equipment.md) y [Fotos](../features/photos.md).
+
+## Movimientos de granja desde el chat
+
+El flujo v5 añade gastos, compras de insumos y equipo, entradas y consumos, reparaciones vinculadas y traslado entre áreas al catálogo revisable. Los permisos financieros se resuelven en servidor al preparar y confirmar.
+
+Las salidas por venta de insumos se preparan con move_supply y se confirman con importe total.

@@ -1,3 +1,5 @@
+import { equipment_kinds } from '@mi-granja/shared/types/equipment'
+import { supply_units } from '@mi-granja/shared/types/supplies'
 import { z } from 'zod'
 import { farm_area_types } from '@/lib/domain/farm-area-service'
 import { reminder_priorities, reminder_types } from '@/lib/domain/reminder-service'
@@ -36,6 +38,52 @@ export const MAX_GROUP_ANIMALS = 5000
 const operation = <T extends string, S extends z.ZodTypeAny>(type: T, payload: S) =>
   z.object({ type: z.literal(type), payload, summary: z.string().trim().min(1).max(500) })
 export const operationActionSchema = z.discriminatedUnion('type', [
+  operation(
+    'record_expense',
+    z.object({
+      date,
+      amount: z.number().positive(),
+      concept: z.string().trim().min(1).max(200),
+      category: z.enum(['labor', 'vet', 'transport', 'other_expense', 'repairs']),
+      equipmentName: z.string().trim().min(1).optional(),
+    }),
+  ),
+  operation(
+    'purchase_supply',
+    z.object({
+      date,
+      amount: z.number().positive(),
+      product: z.string().trim().min(1).max(120),
+      quantity: z.number().positive(),
+      unit: z.enum(supply_units),
+      category: z.enum(['feed', 'medicine']),
+    }),
+  ),
+  operation(
+    'move_supply',
+    z.object({
+      date,
+      kind: z.enum(['entry', 'consumption', 'sale']),
+      amount: z.number().positive().optional(),
+      product: z.string().trim().min(1).max(120),
+      quantity: z.number().positive(),
+      unit: z.enum(supply_units),
+      category: z.enum(['feed', 'medicine', 'other']),
+    }),
+  ),
+  operation(
+    'purchase_equipment',
+    z.object({
+      date,
+      amount: z.number().positive(),
+      name: z.string().trim().min(1).max(120),
+      kind: z.enum(equipment_kinds),
+    }),
+  ),
+  operation(
+    'move_animal_area',
+    z.object({ animalRefs: refs, areaName: z.string().trim().min(1).max(80) }),
+  ),
   operation(
     'confirm_pregnancy',
     z.object({ breedingRef: z.string().trim().min(1), femaleRefs: refs, referenceDate: date }),
@@ -135,8 +183,53 @@ export const operationActionSchema = z.discriminatedUnion('type', [
   ),
 ])
 export type OperationAction = z.infer<typeof operationActionSchema>
-export const OPERATION_VERSION = 4
+export const OPERATION_VERSION = 5
 export const operationCatalog = [
+  {
+    type: 'move_animal_area',
+    title: 'Mover animales de área',
+    module: 'areas',
+    permission: 'update',
+    version: 5,
+    assistantReview: 'OperationFields',
+    manualFlow: 'FarmMapEditor',
+  },
+  {
+    type: 'purchase_equipment',
+    title: 'Comprar equipamiento',
+    module: 'expenses',
+    permission: 'create',
+    version: 5,
+    assistantReview: 'OperationFields',
+    manualFlow: 'ModalExpense',
+  },
+  {
+    type: 'move_supply',
+    title: 'Registrar entrada o consumo',
+    module: 'expenses',
+    permission: 'create',
+    version: 5,
+    assistantReview: 'OperationFields',
+    manualFlow: 'ModalSupplyMovement',
+  },
+  {
+    type: 'purchase_supply',
+    title: 'Comprar insumo',
+    module: 'expenses',
+    permission: 'create',
+    version: 5,
+    assistantReview: 'OperationFields',
+    manualFlow: 'ModalExpense',
+  },
+  {
+    type: 'record_expense',
+    title: 'Registrar gasto',
+    module: 'expenses',
+    permission: 'create',
+    version: 5,
+    assistantReview: 'OperationFields',
+    manualFlow: 'ModalExpense',
+  },
   {
     type: 'register_death',
     title: 'Registrar muerte',

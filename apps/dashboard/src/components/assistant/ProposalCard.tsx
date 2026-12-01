@@ -28,6 +28,14 @@ const statusLabels: Record<AiProposalView['status'], string> = {
   conflict: 'Datos cambiaron',
 }
 const fieldLabels: Record<string, string> = {
+  amount: 'Monto',
+  product: 'Producto',
+  concept: 'Concepto',
+  equipmentName: 'Equipo',
+  quantity: 'Cantidad',
+  unit: 'Unidad',
+  kind: 'Tipo',
+  areaName: 'Área de destino',
   reason: 'Motivo de la muerte',
   animalNumber: 'ID',
   name: 'Nombre',
@@ -55,7 +63,7 @@ const fieldLabels: Record<string, string> = {
   destination: 'Destino',
   liters: 'Litros',
   session: 'Turno',
-  category: 'Tipo de atención',
+  category: 'Categoría',
   categories: 'Tipos de atención',
   title: 'Atención',
   description: 'Descripción',
@@ -75,6 +83,13 @@ const enumLabels: Record<string, string> = {
   ...animals_types_labels,
   ...animals_genders_labels,
   ...animals_stages_labels,
+  labor: 'Sueldos',
+  feed: 'Alimento',
+  medicine: 'Medicamentos',
+  vet: 'Veterinario',
+  repairs: 'Reparaciones',
+  transport: 'Transporte',
+  other_expense: 'Otro',
   engorda: 'Engorda',
   reproductor: 'Reproducción',
   morning: 'Mañana',
@@ -99,11 +114,24 @@ const enumLabels: Record<string, string> = {
 }
 // Catálogos con claves repetidas entre sí (medical, feeding, other): cada campo usa el suyo.
 const fieldEnumLabels: Record<string, Record<string, string>> = {
+  kind: {
+    entry: 'Entrada',
+    consumption: 'Consumo',
+    sale: 'Venta',
+    machinery: 'Maquinaria',
+    tool: 'Herramientas',
+    infrastructure: 'Infraestructura',
+  },
   priority: reminder_priority_labels,
   reminderType: reminder_type_labels,
   areaType: farm_area_type_labels,
 }
 const actionDescriptions: Record<OperationAction['type'], string> = {
+  record_expense: 'Guardarás el gasto en la moneda de la granja.',
+  purchase_supply: 'Se guardarán el gasto y la entrada del producto en Insumos.',
+  move_supply: 'Se actualizarán las existencias del producto y se guardará su movimiento.',
+  purchase_equipment: 'Se guardarán el gasto y la ficha del equipo vinculada a la compra.',
+  move_animal_area: 'Los animales seleccionados pasarán al área indicada.',
   create_reminder:
     'Crearás un recordatorio para la fecha indicada. No registra ningún movimiento ni cambia los animales.',
   create_area: 'Agregarás un área nueva a la granja, activa y sin animales asignados.',

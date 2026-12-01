@@ -61,11 +61,15 @@ export default function ModalExpense({
   initialAnimalIds = [],
   initialCategory = 'other_expense',
   initialEquipmentId,
+  supplyPurchaseOnly,
+  initialSupply,
 }: {
   onClose: () => void
   expense?: FarmExpense
   initialAnimalIds?: string[]
   initialCategory?: FarmExpenseCategory
+  supplyPurchaseOnly?: boolean
+  initialSupply?: SupplyPurchaseInput
   initialEquipmentId?: string
 }) {
   const id = useId()
@@ -89,11 +93,12 @@ export default function ModalExpense({
   const [includePurchase, setIncludePurchase] = useState(!expense || Boolean(expense.purchase))
   const inventory = useSupplies(allowed && stockCategory)
   const [purchase, setPurchase] = useState<SupplyPurchaseInput>(
-    expense?.purchase || {
-      name: '',
-      unit: data.category === 'feed' ? 'kg' : 'unidad',
-      quantityMilli: 0,
-    },
+    expense?.purchase ||
+      initialSupply || {
+        name: '',
+        unit: data.category === 'feed' ? 'kg' : 'unidad',
+        quantityMilli: 0,
+      },
   )
   const equipmentCategory = data.category === 'machinery'
   const [includeEquipmentPurchase, setIncludeEquipmentPurchase] = useState(
@@ -231,16 +236,25 @@ export default function ModalExpense({
                   quantityMilli: 0,
                 })
               }}
-              options={farm_expense_categories.map((value) => ({
-                value,
-                activeBg: 'bg-green-700',
-                label: (
-                  <>
-                    <EmojiIcon emoji={farm_expense_icons[value]} className="text-lg" aria-hidden />
-                    <span>{farm_expense_labels[value]}</span>
-                  </>
-                ),
-              }))}
+              options={farm_expense_categories
+                .filter(
+                  (category) =>
+                    !supplyPurchaseOnly || category === 'feed' || category === 'medicine',
+                )
+                .map((value) => ({
+                  value,
+                  activeBg: 'bg-green-700',
+                  label: (
+                    <>
+                      <EmojiIcon
+                        emoji={farm_expense_icons[value]}
+                        className="text-lg"
+                        aria-hidden
+                      />
+                      <span>{farm_expense_labels[value]}</span>
+                    </>
+                  ),
+                }))}
             />
             {(equipmentCategory || data.category === 'repairs') && (
               <div className="space-y-2">

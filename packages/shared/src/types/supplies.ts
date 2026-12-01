@@ -29,7 +29,9 @@ export interface SupplyMovement {
   id: string
   farmId: string
   supplyId: string
-  kind: 'purchase' | 'entry' | 'consumption'
+  kind: 'purchase' | 'entry' | 'consumption' | 'sale'
+  /** Total cobrado por una salida por venta, en centésimas. */
+  amountCents?: number
   quantityMilli: number
   date: Date
   notes: string

@@ -96,6 +96,8 @@ function weightInKg(value: Animal['weight']): number | null {
 }
 
 export interface AiContextAccess {
+  financial?: boolean
+  areas?: boolean
   animals: boolean
   reminders: boolean
   breeding: boolean

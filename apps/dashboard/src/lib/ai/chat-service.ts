@@ -1,6 +1,8 @@
 import type { FarmPermission } from '@/types/farm'
 import type { AiContextAccess } from './actions'
 import { actualProviderCostUsd } from './credits'
+import { readFarmDocument } from './farm-documents'
+import { farmPaths, isFarmTopic } from './farm-topics'
 import { type AiKnowledgeBundle, buildAiKnowledge } from './knowledge'
 import { callAiProvider } from './openrouter'
 import type { AiProposalView } from './proposal-types'
@@ -19,6 +21,7 @@ type History = {
   proposalIds?: string[]
 }[]
 const topicPath = {
+  ...farmPaths,
   animals: 'animales/catalogo.json',
   breedings: 'reproduccion/empadres.json',
   weaning: 'pendientes/destetes.json',
@@ -36,6 +39,7 @@ function modelContext(bundle: AiKnowledgeBundle, timeZone: string) {
 export async function runOperationalChat(params: {
   farmId: string
   farmName: string
+  currency?: string
   userId: string
   conversationId: string
   permissions: FarmPermission[]
@@ -59,6 +63,7 @@ export async function runOperationalChat(params: {
       getAiProposal({
         userId: params.userId,
         farmId: params.farmId,
+        financial: params.access.financial,
         permissions: params.permissions,
         proposalId,
       }),
@@ -97,7 +102,7 @@ export async function runOperationalChat(params: {
   const options = {
     farmName: params.farmName,
     timeZone: params.timeZone,
-    operations: availableOperationCatalog(params.permissions),
+    operations: availableOperationCatalog(params.permissions, params.access.financial),
   }
   let bundle = await buildAiKnowledge(params.farmId, relevanceMessage, params.access, options)
   const loaded: Record<string, unknown> = {}
@@ -112,6 +117,7 @@ export async function runOperationalChat(params: {
       history: params.history,
       context: {
         ...modelContext(bundle, params.timeZone),
+        moneda: params.currency,
         paginasConsultadas: Object.values(loaded),
         accionesDeLaConversacion: conversationActions,
       },
@@ -138,7 +144,7 @@ export async function runOperationalChat(params: {
             kind: 'needs_clarification' as const,
             message: !document?.available
               ? 'No tengo acceso a los datos necesarios para esa consulta en esta granja.'
-              : 'Necesito precisar la consulta. Indica el número de animal o el empadre que quieres revisar.',
+              : 'Necesito precisar la consulta. Indica el elemento o periodo que quieres revisar.',
           },
           proposal: undefined,
           proposals: undefined,
@@ -146,9 +152,20 @@ export async function runOperationalChat(params: {
         }
       }
       seen.add(requestKey)
+      if (isFarmTopic(request.topic)) {
+        loaded[requestKey] = await readFarmDocument(
+          params.farmId,
+          params.access,
+          request.topic,
+          request.offset,
+          request.limit,
+          params.timeZone,
+        )
+        continue
+      }
       bundle = await buildAiKnowledge(params.farmId, relevanceMessage, params.access, {
         ...options,
-        page: request,
+        page: { ...request, topic: request.topic },
       })
       loaded[requestKey] = bundle.documents[path]
       continue
@@ -173,6 +190,7 @@ export async function runOperationalChat(params: {
               action,
               userId: params.userId,
               farmId: params.farmId,
+              financial: params.access.financial,
               permissions: params.permissions,
               conversationId: params.conversationId,
               timeZone: params.timeZone,
@@ -199,6 +217,7 @@ export async function runOperationalChat(params: {
           action: parsed.action,
           userId: params.userId,
           farmId: params.farmId,
+          financial: params.access.financial,
           permissions: params.permissions,
           conversationId: params.conversationId,
           timeZone: params.timeZone,

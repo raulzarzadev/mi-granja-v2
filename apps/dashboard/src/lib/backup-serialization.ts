@@ -123,7 +123,7 @@ export const BACKUP_TYPE_DESCRIPTIONS: Record<string, unknown> = {
   },
   supplyMovement: {
     fields:
-      'id, farmId, supplyId, kind (purchase|entry|consumption), quantityMilli, date, notes, expenseId?, createdBy, createdAt',
+      'id, farmId, supplyId, kind (purchase|entry|consumption|sale), amountCents? (venta), quantityMilli, date, notes, expenseId?, createdBy, createdAt',
   },
   expense: {
     photoUrls: 'Hasta 12 enlaces HTTPS a fotos; los archivos no se incrustan en JSON',
@@ -727,10 +727,15 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
     else movementIds.add(movement.id)
     if (typeof movement.supplyId !== 'string' || !supplyMap.has(movement.supplyId))
       errors.push(`${label}: producto inexistente`)
-    if (!['purchase', 'entry', 'consumption'].includes(String(movement.kind)))
+    if (!['purchase', 'entry', 'consumption', 'sale'].includes(String(movement.kind)))
       errors.push(`${label}: tipo inválido`)
     if (!Number.isSafeInteger(movement.quantityMilli) || Number(movement.quantityMilli) <= 0)
       errors.push(`${label}: cantidad inválida`)
+    if (
+      movement.kind === 'sale' &&
+      (!Number.isSafeInteger(movement.amountCents) || Number(movement.amountCents) <= 0)
+    )
+      errors.push(`${label}: importe de venta inválido`)
     if (movement.kind === 'purchase') {
       if (
         typeof movement.expenseId !== 'string' ||
@@ -745,7 +750,8 @@ export function validateBackupFile(data: unknown, currentFarmId: string): Valida
     balance.set(
       supplyId,
       (balance.get(supplyId) || 0) +
-        Number(movement.quantityMilli) * (movement.kind === 'consumption' ? -1 : 1),
+        Number(movement.quantityMilli) *
+          (movement.kind === 'consumption' || movement.kind === 'sale' ? -1 : 1),
     )
     for (const field of ['date', 'createdAt'])
       if (dateMillis(movement[field]) === null) errors.push(`${label}: ${field} inválido`)

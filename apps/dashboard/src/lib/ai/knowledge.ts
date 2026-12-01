@@ -1,6 +1,8 @@
 import { ANIMAL_BREEDING_CONFIGS } from '@/lib/animalBreedingConfig'
 import { animal_stage_descriptions, animals_types_labels } from '@/types/animals'
 import { type AiContextAccess, type AiContextPage, buildAiContext } from './actions'
+import { farmDocument } from './farm-documents'
+import { farmTopics } from './farm-topics'
 import { knowledgeTimeZone } from './knowledge-dates'
 
 export const AI_KNOWLEDGE_SCHEMA_VERSION = 1
@@ -180,6 +182,10 @@ export function knowledgeContextToFiles(
       permissions.animals,
       animal,
     )
+  }
+  for (const topic of farmTopics) {
+    const doc = farmDocument(topic, permissions, context.generadoEn)
+    documents[doc.path] = doc
   }
   const index = {
     farmName: options.farmName ?? null,

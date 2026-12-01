@@ -24,3 +24,7 @@ export function buildFarmArea(
     throw new Error('La superficie debe ser mayor que cero.')
   return { id, farmId, ...input, name, createdAt: now, updatedAt: now }
 }
+
+export function animalAreaAssignment(areaId: string | null, now = new Date()) {
+  return { currentAreaId: areaId, currentAreaAssignedAt: areaId ? now : null }
+}

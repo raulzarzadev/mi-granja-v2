@@ -395,3 +395,30 @@ it('restauración de equipamiento remapea compra y reparación, y las fotos no c
     /enlace/,
   )
 })
+
+it('registra la venta y el descuento juntos y rechaza ventas sin importe o sin saldo', async () => {
+  await writeExpenseWithSupply(db, 'f', 'u', input)
+  const supplyId = collectionItems('supplies')[0][0].split('/')[1]
+  const sale = {
+    kind: 'sale' as const,
+    category: 'feed' as const,
+    supplyId,
+    name: 'Maíz',
+    unit: 'kg' as const,
+    quantityMilli: 30000,
+    amountCents: 45000,
+    date,
+    notes: '',
+  }
+  await writeSupplyMovement(db, 'f', 'u', sale)
+  expect(records.get('supplies/' + supplyId).stockMilli).toBe(70000)
+  await expect(writeSupplyMovement(db, 'f', 'u', { ...sale, amountCents: 0 })).rejects.toThrow()
+  await expect(
+    writeSupplyMovement(db, 'f', 'u', { ...sale, quantityMilli: 71000 }),
+  ).rejects.toThrow()
+  expect(
+    collectionItems('supplyMovements')
+      .filter(([, v]) => v.kind === 'sale')
+      .map(([, v]) => v.amountCents),
+  ).toEqual([45000])
+})

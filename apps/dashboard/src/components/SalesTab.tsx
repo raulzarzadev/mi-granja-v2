@@ -1,11 +1,14 @@
 'use client'
 
+import { formatSupplyQuantity } from '@mi-granja/shared/lib/supplies'
 import React, { useEffect, useMemo, useState } from 'react'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import ModalSaleForm from '@/components/ModalSaleForm'
 import SaleCard, { getTotalAmount, getTotalWeight } from '@/components/SaleCard'
+import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useFarmCurrency } from '@/hooks/useFarmCurrency'
 import { useSalesCRUD } from '@/hooks/useSalesCRUD'
+import { useSupplies } from '@/hooks/useSupplies'
 import {
   Sale,
   SaleStatus,
@@ -38,6 +41,46 @@ const sort_labels: Record<SortKey, string> = {
   weight: 'Peso',
   total: 'Total',
   buyer: 'Comprador',
+}
+
+function SupplySales() {
+  const allowed = useExpenseAccess()
+  const { items, movements, error, reload } = useSupplies(allowed, true)
+  const { money } = useFarmCurrency()
+  const sales = movements.filter((move) => move.kind === 'sale')
+  if (!allowed) return null
+  if (error)
+    return (
+      <p role="alert">
+        {error}{' '}
+        <button type="button" onClick={reload}>
+          Reintentar
+        </button>
+      </p>
+    )
+  if (!sales.length) return null
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4">
+      <h3 className="font-semibold">Ventas de insumos</h3>
+      <ul className="divide-y divide-gray-100">
+        {sales.map((sale) => {
+          const product = items.find((item) => item.id === sale.supplyId)
+          return (
+            <li key={sale.id} className="flex items-center justify-between gap-3 py-2">
+              <div>
+                <strong>{product?.name}</strong>
+                <div className="text-sm text-gray-500">
+                  {formatDate(sale.date)} ·{' '}
+                  {formatSupplyQuantity(sale.quantityMilli, product?.unit || '')}
+                </div>
+              </div>
+              <strong>{money(sale.amountCents!)}</strong>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
 }
 
 const SalesTab: React.FC = () => {
@@ -174,6 +217,7 @@ const SalesTab: React.FC = () => {
         </div>
       </div>
 
+      <SupplySales />
       {/* Filtro por status */}
       <div className="flex flex-wrap gap-2">
         <button

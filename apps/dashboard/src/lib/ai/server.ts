@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import { getFarmCurrency } from '@mi-granja/shared/lib/currency'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { NextRequest, NextResponse } from 'next/server'
 import { AuthenticatedUser, isAuthError, verifyBillingAuth } from '@/lib/billing-auth'
+import { canManageExpenses } from '@/lib/expenses'
 import { getAdminFirestore } from '@/lib/firebase-admin'
 import { DEFAULT_PERMISSIONS } from '@/types/collaborators'
 import { FarmPermission } from '@/types/farm'
@@ -277,7 +279,13 @@ export async function resolveFarmPermissions({
   farmId: string
   userId: string
   email: string
-}): Promise<{ farmName: string; timeZone?: string; permissions: FarmPermission[] } | null> {
+}): Promise<{
+  financial: boolean
+  currency: string
+  farmName: string
+  timeZone?: string
+  permissions: FarmPermission[]
+} | null> {
   const firestore = getAdminFirestore()
   const farmSnap = await firestore.collection('farms').doc(farmId).get()
   if (!farmSnap.exists || farmSnap.data()?.deletedAt) return null
@@ -285,6 +293,8 @@ export async function resolveFarmPermissions({
   const farm = farmSnap.data()!
   if (farm.ownerId === userId) {
     return {
+      financial: true,
+      currency: getFarmCurrency(farm.currency),
       farmName: farm.name || 'Mi granja',
       timeZone: typeof farm.timeZone === 'string' ? farm.timeZone : undefined,
       permissions: [
@@ -311,6 +321,13 @@ export async function resolveFarmPermissions({
   if (!invite) return null
 
   return {
+    financial: canManageExpenses(
+      farm.ownerId,
+      userId,
+      invite.role,
+      invite.status === 'accepted' && (invite.userId ? invite.userId === userId : Boolean(email)),
+    ),
+    currency: getFarmCurrency(farm.currency),
     farmName: farm.name || 'Mi granja',
     timeZone: typeof farm.timeZone === 'string' ? farm.timeZone : undefined,
     permissions:

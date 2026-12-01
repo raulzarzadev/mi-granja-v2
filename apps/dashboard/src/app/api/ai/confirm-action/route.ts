@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
       const proposals = await listConversationProposals({
         farmId,
         userId: auth.uid,
+        financial: access.financial,
         permissions: access.permissions,
         conversationId,
       })
@@ -82,6 +83,7 @@ export async function POST(request: NextRequest) {
     const params = {
       farmId,
       userId: auth.uid,
+      financial: access.financial,
       permissions: access.permissions,
       proposalId,
       revision: body.revision as number,

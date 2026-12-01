@@ -243,3 +243,20 @@ it('cuenta gestaciones vigentes sin monta y no convierte una confirmación antig
     proximosPartos: [expect.objectContaining({ hembra: 'A1', fechaEsperada: '2027-07-11' })],
   })
 })
+
+it('mantiene los documentos financieros restringidos aunque se puedan leer animales y áreas', async () => {
+  const reads = database({})
+  const bundle = await buildAiKnowledge('farm', 'gastos', {
+    animals: true,
+    reminders: false,
+    breeding: false,
+    areas: true,
+  })
+  expect(bundle.documents['granja/gastos-directos.json']).toMatchObject({
+    available: false,
+    loaded: false,
+    data: null,
+  })
+  expect(bundle.documents['granja/areas.json']).toMatchObject({ available: true, loaded: false })
+  expect(reads).not.toContain('expenses')
+})
