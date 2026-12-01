@@ -754,7 +754,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       label: '📊 Estadísticas',
       content: (
         <div className="space-y-8">
-          <NumbersTab animals={filteredAnimals} />
+          <NumbersTab animals={filteredAnimals} areas={currentFarm?.areas ?? []} />
           <StatisticsTab animals={filteredAnimals} />
         </div>
       ),

@@ -85,8 +85,8 @@ export default function AnimalPrintListModal({
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 24px; color: #111; }
   h1 { font-size: 18px; margin: 0 0 16px; }
   .meta { font-size: 12px; color: #555; margin-bottom: 8px; }
-  ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(${Math.max(1, Math.ceil(sorted.length / 3))}, auto); grid-auto-flow: column; gap: 7pt 10pt; }
-  li { display: flex; align-items: center; gap: 3pt; font-size: 10pt; line-height: 1.1; padding: 2pt 0; break-inside: avoid; }
+  ul { list-style: none; padding: 0; margin: 0; columns: 3; column-gap: 10pt; }
+  li { display: flex; align-items: center; gap: 3pt; font-size: 10pt; line-height: 1.1; padding: 2pt 0; margin-bottom: 7pt; break-inside: avoid; }
   .box { margin-inline-end: 3pt; display: inline-grid; place-items: center; flex: 0 0 13pt; height: 13pt; border: 1pt solid #444; border-radius: 2.5pt; font-size: 11pt; font-weight: 700; line-height: 1; }
   .num { font-size: 14pt; font-weight: 700; overflow-wrap: anywhere; }
   .gender { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 12pt; height: 14pt; border-radius: 9999px; font-size: 14px; font-weight: 700; }

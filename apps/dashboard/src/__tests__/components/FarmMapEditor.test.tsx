@@ -351,3 +351,96 @@ it('crear la primera área abre el formulario aunque la vista inicial sea tabla 
     expect(screen.queryByRole('dialog', { name: 'Nueva área' })).not.toBeInTheDocument(),
   )
 })
+
+it('ordena los pendientes desde la fila desplegable de la tabla de áreas', () => {
+  const pending = [
+    { ...animal, animalNumber: '11', age: 2 },
+    { ...animal, id: 'otro', animalNumber: '2', gender: 'macho', age: 8 },
+  ]
+  render(
+    <FarmMapEditor
+      defaultView="table"
+      areas={areas}
+      animalsByArea={new Map([['__unassigned__', pending]])}
+      selectedAnimalId=""
+      savingIds={new Set()}
+      onSelectAnimal={jest.fn()}
+      onMoveAnimal={jest.fn()}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Pendientes de asignar' }))
+  const numbers = () =>
+    screen.getAllByRole('button', { name: /^Mover animal/ }).map((el) => el.textContent)
+  expect(numbers()).toEqual(['2', '11'])
+  fireEvent.click(screen.getByText('Edad'))
+  expect(numbers()).toEqual(['11', '2'])
+  fireEvent.click(screen.getByText('Género'))
+  fireEvent.click(screen.getByText('Género'))
+  expect(numbers()).toEqual(['2', '11'])
+})
+
+it('pagina los pendientes en la tabla y en el modal', () => {
+  const pending = Array.from({ length: 35 }, (_, index) => ({
+    ...animal,
+    id: String(index),
+    animalNumber: String(index + 1),
+  }))
+  render(
+    <FarmMapEditor
+      defaultView="table"
+      areas={areas}
+      animalsByArea={new Map([['__unassigned__', pending]])}
+      selectedAnimalId=""
+      savingIds={new Set()}
+      onSelectAnimal={jest.fn()}
+      onMoveAnimal={jest.fn()}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Pendientes de asignar' }))
+  const checkList = (root: HTMLElement) => {
+    const list = within(root)
+    expect(list.getAllByRole('button', { name: /^Mover animal/ })).toHaveLength(10)
+    fireEvent.click(list.getAllByRole('button', { name: 'Página siguiente' })[0])
+    expect(list.getByRole('button', { name: 'Mover animal 11' })).toBeInTheDocument()
+  }
+  checkList(
+    screen.getByRole('button', { name: 'Mover animal 1' }).closest('table')!.parentElement!
+      .parentElement!,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Ver Pendientes de asignar en mapa' }))
+  checkList(screen.getByRole('dialog', { name: 'Pendientes de asignar' }))
+})
+
+it('asigna los pendientes seleccionados al área elegida', async () => {
+  const move = jest.fn().mockResolvedValue(undefined)
+  const pending = ['10', '11', '12'].map((id) => ({
+    ...animal,
+    id,
+    animalNumber: id,
+    currentAreaId: null,
+  }))
+  render(
+    <FarmMapEditor
+      defaultView="table"
+      areas={areas}
+      animalsByArea={new Map([['__unassigned__', pending]])}
+      selectedAnimalId=""
+      savingIds={new Set()}
+      onSelectAnimal={jest.fn()}
+      onMoveAnimal={move}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Pendientes de asignar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Seleccionar' }))
+  const boxes = screen.getAllByRole('checkbox')
+  fireEvent.click(boxes[0])
+  fireEvent.click(boxes[2])
+  fireEvent.click(screen.getByRole('button', { name: 'Asignar seleccionados a un área' }))
+  const dialog = screen.getByRole('dialog', { name: 'Asignar seleccionados a un área' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Área 2' }))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(move.mock.calls).toEqual([
+    ['10', 'area-2', true, null],
+    ['12', 'area-2', true, null],
+  ])
+})

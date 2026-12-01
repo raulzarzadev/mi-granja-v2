@@ -15,6 +15,7 @@ import {
 import AnimalTag from '@/components/AnimalTag'
 import Button from '@/components/buttons/Button'
 import ButtonConfirm from '@/components/buttons/ButtonConfirm'
+import DataTable from '@/components/DataTable'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import AreaSizeInput from '@/components/inputs/AreaSizeInput'
 import AutoGrowTextarea from '@/components/inputs/AutoGrowTextarea'
@@ -24,7 +25,13 @@ import { Modal } from '@/components/Modal'
 import { useFarmAreasCRUD } from '@/hooks/useFarmAreasCRUD'
 import { useFarmCRUD } from '@/hooks/useFarmCRUD'
 import { animalMatchesSearch } from '@/lib/animal-search'
-import type { Animal } from '@/types/animals'
+import { animalAge, animalAgeInDays, computeAnimalStage } from '@/lib/animal-utils'
+import {
+  type Animal,
+  animal_gender_config,
+  animal_icon,
+  animal_stage_config,
+} from '@/types/animals'
 import { FARM_AREA_TYPES, type FarmArea } from '@/types/farm'
 import FarmAreasTable from './FarmAreasTable'
 import FarmMapToolbar from './FarmMapToolbar'
@@ -376,6 +383,9 @@ export default function FarmMapEditor({
   const [isQuickCreate, setIsQuickCreate] = useState(false)
   const [isAreaEditorOpen, setIsAreaEditorOpen] = useState(false)
   const [areaEditId, setAreaEditId] = useState('')
+  const [pendingSelection, setPendingSelection] = useState<string[]>([])
+  const [assigningPending, setAssigningPending] = useState(false)
+  const [assignmentError, setAssignmentError] = useState('')
   const [isUnassignedOpen, setIsUnassignedOpen] = useState(false)
   const [unassignedSearch, setUnassignedSearch] = useState('')
   const [dropTargetId, setDropTargetId] = useState<string | null>(null)
@@ -934,6 +944,117 @@ export default function FarmMapEditor({
     return unassignedAnimals.filter((animal) => animalMatchesSearch(animal, unassignedSearch))
   }, [unassignedAnimals, unassignedSearch])
 
+  const assignPending = async (areaId: string) => {
+    if (assigningPending) return
+    setAssigningPending(true)
+    setAssignmentError('')
+    const selected = new Set(pendingSelection)
+    const animals = unassignedAnimals.filter(
+      (animal) => selected.has(animal.id) && !savingIds.has(animal.id),
+    )
+    const results = await Promise.allSettled(
+      animals.map(async (animal) =>
+        onMoveAnimal(animal.id, areaId, true, animal.currentAreaId ?? null),
+      ),
+    )
+    const failed = animals.filter((_, index) => results[index].status === 'rejected')
+    setPendingSelection(failed.map((animal) => animal.id))
+    if (failed.length)
+      setAssignmentError('Algunos animales siguen pendientes. Elige el área para reintentar.')
+    setAssigningPending(false)
+  }
+
+  const pendingStage = (animal: Animal) =>
+    animal_stage_config[animal.computedStage ?? computeAnimalStage(animal)]
+
+  const renderPendingTable = (animals: Animal[]) => (
+    <DataTable
+      data={animals}
+      rowKey={(animal) => animal.id}
+      renderBulkActions={(ids, clearSelection) => (
+        <Button
+          size="sm"
+          disabled={
+            !activeAreas.length ||
+            !animals.some((animal) => ids.has(animal.id) && !savingIds.has(animal.id))
+          }
+          onClick={() => {
+            setPendingSelection(
+              animals
+                .filter((animal) => ids.has(animal.id) && !savingIds.has(animal.id))
+                .map((animal) => animal.id),
+            )
+            setAssignmentError('')
+            clearSelection()
+          }}
+        >
+          Asignar seleccionados a un área
+        </Button>
+      )}
+      defaultSortKey="number"
+      columns={[
+        {
+          key: 'number',
+          label: 'Número',
+          sortable: true,
+          className: 'py-0.5!',
+          sortFn: (a, b) => a.animalNumber.localeCompare(b.animalNumber, 'es', { numeric: true }),
+          render: (animal, selecting) =>
+            selecting ? (
+              animal.animalNumber
+            ) : (
+              <button
+                type="button"
+                aria-label={`Mover animal ${animal.animalNumber}`}
+                draggable={!savingIds.has(animal.id)}
+                disabled={savingIds.has(animal.id)}
+                onDragStart={(event) => startAnimalDrag(event, animal.id)}
+                onClick={() => openAnimalMove(animal)}
+                className="min-h-6 min-w-11 cursor-pointer text-left font-semibold text-green-700 hover:underline disabled:opacity-50"
+              >
+                {animal.animalNumber}
+              </button>
+            ),
+        },
+        {
+          key: 'species',
+          label: 'Especie',
+          sortable: true,
+          className: 'py-0.5!',
+          sortFn: (a, b) => a.type.localeCompare(b.type, 'es'),
+          render: (animal) => <EmojiIcon emoji={animal_icon[animal.type]} title={animal.type} />,
+        },
+        {
+          key: 'stage',
+          label: 'Etapa',
+          sortable: true,
+          className: 'py-0.5!',
+          sortFn: (a, b) => pendingStage(a).label.localeCompare(pendingStage(b).label, 'es'),
+          render: (animal) => {
+            const stage = pendingStage(animal)
+            return <EmojiIcon emoji={stage.icon} title={stage.label} />
+          },
+        },
+        {
+          key: 'gender',
+          label: 'Género',
+          sortable: true,
+          className: 'py-0.5!',
+          sortFn: (a, b) => a.gender.localeCompare(b.gender, 'es'),
+          render: (animal) => animal_gender_config[animal.gender].label,
+        },
+        {
+          key: 'age',
+          label: 'Edad',
+          sortable: true,
+          className: 'py-0.5!',
+          sortFn: (a, b) => (animalAgeInDays(a) ?? -1) - (animalAgeInDays(b) ?? -1),
+          render: (animal) => animalAge(animal, { format: 'short' }),
+        },
+      ]}
+    />
+  )
+
   return (
     <div>
       {activeAreas.length === 0 && !isCreating && !pendingLayout ? (
@@ -1393,6 +1514,7 @@ export default function FarmMapEditor({
             <FarmAreasTable
               areas={activeAreas}
               animalsByArea={animalsByArea}
+              renderPendingTable={renderPendingTable}
               renderAnimal={(animal) => renderAnimalChip(animal, true)}
               busy={isSavingArea}
               onEdit={(area) => {
@@ -1574,7 +1696,7 @@ export default function FarmMapEditor({
             />
             <p className="mt-2 text-xs text-gray-500">
               {visibleUnassignedAnimals.length} de {unassignedAnimals.length} animales sin área.
-              Pulsa una ficha para elegir su destino.
+              Pulsa el número para elegir el área de destino.
             </p>
           </div>
 
@@ -1588,10 +1710,39 @@ export default function FarmMapEditor({
               <p className="mt-1 text-xs text-gray-500">Prueba con otro número, nombre o raza.</p>
             </div>
           ) : (
-            <div className="flex max-h-[60vh] flex-wrap content-start gap-2 overflow-y-auto rounded-md bg-gray-50 p-2 sm:p-3">
-              {visibleUnassignedAnimals.map((animal) => renderAnimalChip(animal))}
-            </div>
+            renderPendingTable(visibleUnassignedAnimals)
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={pendingSelection.length > 0}
+        onClose={() => {
+          if (!assigningPending) setPendingSelection([])
+        }}
+        title="Asignar seleccionados a un área"
+        size="sm"
+      >
+        <p className="mb-3 text-sm text-gray-700">
+          Elige el destino de los animales seleccionados ({pendingSelection.length}).
+        </p>
+        {assignmentError && (
+          <p role="alert" className="mb-2 text-sm text-red-700">
+            {assignmentError}
+          </p>
+        )}
+        {assigningPending && <p role="status">Asignando animales…</p>}
+        <div className="grid gap-2">
+          {activeAreas.map((area) => (
+            <Button
+              key={area.id}
+              variant="outline"
+              disabled={assigningPending}
+              onClick={() => void assignPending(area.id)}
+            >
+              {area.name}
+            </Button>
+          ))}
         </div>
       </Modal>
 

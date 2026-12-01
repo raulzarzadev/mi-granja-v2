@@ -12,6 +12,7 @@ import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import SegmentedControl, { type SegmentedOption } from '@/components/inputs/SegmentedControl'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
 import { animalAge, isAvailableToSale } from '@/lib/animal-utils'
+import type { FarmArea } from '@/types/farm'
 
 type GenderFilter = 'todos' | 'macho' | 'hembra'
 
@@ -42,10 +43,11 @@ const STAGE_ORDER: AnimalStageKey[] = [
 ]
 
 interface NumbersTabProps {
+  areas: FarmArea[]
   animals?: Animal[]
 }
 
-const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp }) => {
+const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp, areas }) => {
   const { animals: storeAnimals } = useAnimalCRUD()
   const animals = animalsProp ?? storeAnimals
   const [gender, setGender] = useState<GenderFilter>('todos')
@@ -82,6 +84,20 @@ const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp }) => {
       }),
     [genderFiltered],
   )
+
+  const areaGroups = useMemo(() => {
+    const groups = new Map(
+      areas
+        .filter((area) => area.isActive)
+        .map((area) => [area.id, { id: area.id, label: area.name, animals: [] as Animal[] }]),
+    )
+    const unassigned = { id: '__unassigned__', label: 'Sin área asignada', animals: [] as Animal[] }
+    for (const animal of genderFiltered) {
+      const group = groups.get(animal.currentAreaId ?? '') ?? unassigned
+      group.animals.push(animal)
+    }
+    return [...groups.values(), unassigned]
+  }, [areas, genderFiltered])
 
   const availableToSale = useMemo(() => genderFiltered.filter(isAvailableToSale), [genderFiltered])
 
@@ -157,6 +173,24 @@ const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp }) => {
             >
               <p className="text-xs text-gray-500">{g.label}</p>
               <p className="text-2xl font-bold text-gray-900">{g.animals.length}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-lg font-semibold text-gray-900">Áreas</h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {areaGroups.map((group) => (
+            <button
+              type="button"
+              key={group.id}
+              onClick={() => setModalData({ title: group.label, animals: group.animals })}
+              disabled={group.animals.length === 0}
+              className="min-w-0 cursor-pointer rounded-lg bg-white p-4 text-left shadow transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <p className="break-words text-xs text-gray-500">{group.label}</p>
+              <p className="text-2xl font-bold text-gray-900">{group.animals.length}</p>
             </button>
           ))}
         </div>

@@ -10,12 +10,14 @@ export default function FarmAreasTable({
   areas,
   animalsByArea,
   renderAnimal,
+  renderPendingTable,
   onEdit,
   onMap,
   busy,
 }: {
   areas: FarmArea[]
   animalsByArea: Map<string, Animal[]>
+  renderPendingTable: (animals: Animal[]) => ReactNode
   renderAnimal: (animal: Animal) => ReactNode
   onEdit: (area: FarmArea) => void
   onMap: (areaId: string) => void
@@ -117,7 +119,9 @@ export default function FarmAreasTable({
                   {area?.description ? (
                     <p className="mb-2 text-sm text-gray-500">{area.description}</p>
                   ) : null}
-                  {animals.length ? (
+                  {!area ? (
+                    renderPendingTable(animals)
+                  ) : animals.length ? (
                     <div className="flex flex-wrap gap-2">{animals.map(renderAnimal)}</div>
                   ) : (
                     <p className="py-2 text-sm text-gray-500">Sin animales asignados.</p>

@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 export interface ColumnDef<T> {
   key: string
   label: string
-  render: (row: T) => React.ReactNode
+  render: (row: T, selecting: boolean) => React.ReactNode
   sortable?: boolean
   sortFn?: (a: T, b: T) => number
   headerClassName?: string
@@ -93,6 +93,31 @@ const SortIcon = ({ direction }: { direction: 'asc' | 'desc' | null }) => {
 
 // ── Component ──
 
+function renderRowCells<T>({
+  columns,
+  row,
+  selecting,
+}: {
+  columns: ColumnDef<T>[]
+  row: T
+  selecting: boolean
+}) {
+  return (
+    <>
+      {columns.map((col) => (
+        <td
+          key={col.key}
+          className={`px-2 py-1.5 text-sm whitespace-nowrap ${col.className ?? ''}`}
+        >
+          {col.render(row, selecting)}
+        </td>
+      ))}
+    </>
+  )
+}
+
+const RowCells = React.memo(renderRowCells) as typeof renderRowCells
+
 function DataTable<T>({
   data,
   columns,
@@ -117,7 +142,8 @@ function DataTable<T>({
   const [sortKey, setSortKey] = useState<string | null>(defaultSortKey ?? null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>(defaultSortDir)
   const [page, setPage] = useState(0)
-  const [pageSize, setPageSize] = useState(initialPageSize)
+  const [selectedPageSize, setPageSize] = useState(initialPageSize)
+  const pageSize = initialPageSize === 0 ? 0 : selectedPageSize
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table')
 
   const handleViewMode = (mode: 'table' | 'cards') => setViewMode(mode)
@@ -210,7 +236,7 @@ function DataTable<T>({
 
   const paginationControls =
     pageSize > 0 && (totalPages > 1 || sortedData.length > initialPageSize) ? (
-      <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-sm text-gray-700 sm:w-auto sm:flex-nowrap">
+      <div className="inline-flex items-center gap-1 text-xs text-gray-600">
         {totalPages > 1 && (
           <div className="flex min-w-0 items-center gap-1">
             <button
@@ -218,13 +244,13 @@ function DataTable<T>({
               disabled={safePage === 0}
               aria-label="Página anterior"
               title="Página anterior"
-              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:border-gray-400 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400"
+              className="inline-flex size-8 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-green-600 disabled:cursor-default disabled:text-gray-300"
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 20 20"
                 fill="none"
-                className="h-5 w-5"
+                className="size-4"
                 stroke="currentColor"
                 strokeWidth="2.5"
                 strokeLinecap="round"
@@ -233,25 +259,22 @@ function DataTable<T>({
                 <path d="m12.5 15-5-5 5-5" />
               </svg>
             </button>
-            <span
-              className="whitespace-nowrap text-sm font-semibold text-gray-700"
-              aria-live="polite"
-            >
+            <span className="whitespace-nowrap tabular-nums text-gray-600" aria-live="polite">
               {safePage + 1} <span className="font-normal text-gray-500">de</span> {totalPages}
-              <span className="hidden font-normal text-gray-500 min-[360px]:inline"> páginas</span>
+              <span className="sr-only"> páginas</span>
             </span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
               disabled={safePage >= totalPages - 1}
               aria-label="Página siguiente"
               title="Página siguiente"
-              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:border-gray-400 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400"
+              className="inline-flex size-8 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-green-600 disabled:cursor-default disabled:text-gray-300"
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 20 20"
                 fill="none"
-                className="h-5 w-5"
+                className="size-4"
                 stroke="currentColor"
                 strokeWidth="2.5"
                 strokeLinecap="round"
@@ -262,7 +285,6 @@ function DataTable<T>({
             </button>
           </div>
         )}
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Filas</span>
         <select
           value={pageSize}
           onChange={(e) => {
@@ -270,11 +292,11 @@ function DataTable<T>({
             setPage(0)
           }}
           aria-label="Filas por página"
-          className="min-h-9 cursor-pointer rounded-md border border-gray-300 bg-white px-2.5 py-1 text-sm font-semibold text-gray-700 shadow-sm outline-none transition-colors hover:border-gray-400 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
+          className="min-h-8 pointer-coarse:min-h-11 cursor-pointer rounded border-0 bg-transparent px-1 text-xs text-gray-600 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
         >
           {[10, 25, 50, 100].map((n) => (
             <option key={n} value={n}>
-              {n}
+              {n} filas
             </option>
           ))}
         </select>
@@ -286,7 +308,7 @@ function DataTable<T>({
   return (
     <div className="w-full min-w-0 max-w-full">
       {/* Header bar: toolbar + view toggle */}
-      {(selectable || toolbar || renderCard) && (
+      {(selectable || toolbar || renderCard || paginationControls) && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-2 py-2">
           {selectable && (
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
@@ -391,11 +413,9 @@ function DataTable<T>({
                 </button>
               </div>
             )}
+            {paginationControls}
           </div>
         </div>
-      )}
-      {paginationControls && (
-        <div className="flex min-w-0 justify-end px-2 py-2">{paginationControls}</div>
       )}
 
       {sortedData.length === 0 ? (
@@ -471,14 +491,7 @@ function DataTable<T>({
                         />
                       </td>
                     )}
-                    {columns.map((col) => (
-                      <td
-                        key={col.key}
-                        className={`px-2 py-1.5 text-sm whitespace-nowrap ${col.className ?? ''}`}
-                      >
-                        {col.render(row)}
-                      </td>
-                    ))}
+                    <RowCells columns={columns} row={row} selecting={isSelectionMode} />
                     {(renderActions || onView) && !isSelectionMode && (
                       <td className="px-2 py-1.5  whitespace-nowrap">
                         <div
