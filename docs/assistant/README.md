@@ -11,6 +11,8 @@ Estado: **implementación de la primera versión operativa en el código; requie
 
 ## Presentación del chat
 
+Con menos de 1100 px de ancho disponible en el dashboard, el acceso al asistente está en el menú flotante de creación. Desde 1100 px aparece en la barra lateral.
+
 El asistente se abre en un panel pegado al lado izquierdo de la pantalla. En escritorio ocupa 380 px (420 px desde 1280 px) y el dashboard reserva ese espacio, ajustando el contenido a su derecha sin superposición. El
 historial se abre desde el icono junto al input y sustituye temporalmente los
 mensajes, también en escritorio; no hay una segunda barra lateral dentro del

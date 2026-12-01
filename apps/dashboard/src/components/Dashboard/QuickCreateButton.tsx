@@ -56,7 +56,7 @@ export default function QuickCreateButton({
   return (
     <>
       <style>{`
-        @container dashboard (max-width: 767px) {
+        @container dashboard (width < 1100px) {
           .quick-create-floating {
             top: calc(var(--fixed-bottom-edge, 100dvh) - 9rem - env(safe-area-inset-bottom, 0px));
             bottom: auto;
@@ -150,7 +150,7 @@ export default function QuickCreateButton({
         className={
           placement === 'sidebar'
             ? 'quick-create-sidebar flex w-full flex-col-reverse gap-2'
-            : 'quick-create-floating fixed z-40 h-14 w-14 @[768px]/dashboard:hidden'
+            : 'quick-create-floating fixed z-40 h-14 w-14 @[1100px]/dashboard:hidden'
         }
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setExpanded(false)

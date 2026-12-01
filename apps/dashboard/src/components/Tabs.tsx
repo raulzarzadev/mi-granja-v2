@@ -67,7 +67,7 @@ type TabsProps = {
   scrollSpy?: boolean
   /** Distancia adicional desde los tabs para activar la siguiente sección */
   scrollSpyOffset?: number
-  /** Desde md (768px+) muestra los tabs como menú lateral a la izquierda */
+  /** Desde 1100px de ancho disponible muestra los tabs como menú lateral a la izquierda */
   sidebarOnDesktop?: boolean
   /** Fija las pestañas principales al borde inferior en móvil. */
   bottomOnMobile?: boolean
@@ -461,7 +461,7 @@ const Tabs: React.FC<TabsProps> = ({
             } as React.CSSProperties)
           : undefined
       }
-      className={`w-full min-w-0 max-w-full overflow-x-clip ${sb('@[768px]/dashboard:flex @[768px]/dashboard:items-start @[768px]/dashboard:gap-2 @[1024px]/dashboard:gap-3 @[768px]/dashboard:overflow-x-visible')}`}
+      className={`w-full min-w-0 max-w-full overflow-x-clip ${sb('@[1100px]/dashboard:flex @[1100px]/dashboard:items-start @[1100px]/dashboard:gap-2 @[1280px]/dashboard:gap-3 @[1100px]/dashboard:overflow-x-visible')}`}
     >
       <style>{`
         /* Pantallas muy angostas: barra inferior solo con iconos (texto queda para lectores) */
@@ -475,7 +475,7 @@ const Tabs: React.FC<TabsProps> = ({
             white-space: nowrap;
           }
         }
-        @container dashboard (max-width: 767px) {
+        @container dashboard (width < 1100px) {
           [data-bottom-navigation] [role="tab"][data-compact-on-mobile] {
             font-size: 9px;
             letter-spacing: -0.02em;
@@ -496,7 +496,7 @@ const Tabs: React.FC<TabsProps> = ({
             padding: 0.375rem max(0.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom, 0px) max(0.25rem, env(safe-area-inset-left));
             box-shadow: 0 -4px 16px rgb(0 0 0 / 0.05);
           }
-          [data-bottom-navigation] > .tabs-scrollbar-shell > [role="tablist"] {
+          [data-bottom-navigation] > .tabs-scrollbar-shell > .tabs-list-container > [role="tablist"] {
             display: grid;
             grid-template-columns: repeat(var(--mobile-tab-count, 5), minmax(0, 1fr));
             width: 100%;
@@ -505,10 +505,10 @@ const Tabs: React.FC<TabsProps> = ({
             overflow: visible;
             padding: 0;
           }
-          [data-bottom-navigation] > .tabs-scrollbar-shell > [role="tablist"] > [data-hide-on-mobile] {
+          [data-bottom-navigation] > .tabs-scrollbar-shell > .tabs-list-container > [role="tablist"] > [data-hide-on-mobile] {
             display: none;
           }
-          [data-bottom-navigation] > .tabs-scrollbar-shell > [role="tablist"] > [role="tab"] {
+          [data-bottom-navigation] > .tabs-scrollbar-shell > .tabs-list-container > [role="tablist"] > [role="tab"] {
             order: var(--mobile-order, 0);
             width: 100%;
             max-width: 100%;
@@ -524,7 +524,7 @@ const Tabs: React.FC<TabsProps> = ({
             color: rgb(75 85 99);
             transition-property: background-color, color;
           }
-          [data-bottom-navigation] > .tabs-scrollbar-shell > [role="tablist"] > [aria-selected="true"] {
+          [data-bottom-navigation] > .tabs-scrollbar-shell > .tabs-list-container > [role="tablist"] > [aria-selected="true"] {
             background: rgb(187 247 208);
             color: rgb(21 128 61);
             font-weight: 700;
@@ -561,32 +561,32 @@ const Tabs: React.FC<TabsProps> = ({
         }
       `}</style>
       {bottomOnMobile && trailingAction && (
-        <div className="mb-2 flex justify-end @[768px]/dashboard:hidden">{trailingAction}</div>
+        <div className="mb-2 flex justify-end @[1100px]/dashboard:hidden">{trailingAction}</div>
       )}
       <div
         ref={sidebarShellRef}
         className={`tabs-scrollbar-shell max-w-full overflow-x-hidden ${
           scrollSpy ? 'sticky top-0 z-20 bg-white/95 backdrop-blur' : ''
-        } ${sb('@[768px]/dashboard:sticky @[768px]/dashboard:top-4 @[768px]/dashboard:w-64 @[1024px]/dashboard:w-72 @[768px]/dashboard:shrink-0 @[768px]/dashboard:min-h-0 @[768px]/dashboard:max-h-[var(--sidebar-available-height,calc(100dvh-2rem))] @[768px]/dashboard:overflow-x-hidden @[768px]/dashboard:flex @[768px]/dashboard:flex-col @[768px]/dashboard:overflow-y-hidden @[768px]/dashboard:rounded-2xl @[768px]/dashboard:border @[768px]/dashboard:border-gray-200 @[768px]/dashboard:bg-white @[768px]/dashboard:p-1 @[768px]/dashboard:shadow-sm')}`}
+        } ${sb('@[1100px]/dashboard:sticky @[1100px]/dashboard:top-4 @[1100px]/dashboard:w-48 @[1280px]/dashboard:w-56 @[1100px]/dashboard:shrink-0 @[1100px]/dashboard:min-h-0 @[1100px]/dashboard:max-h-[var(--sidebar-available-height,calc(100dvh-2rem))] @[1100px]/dashboard:overflow-x-hidden @[1100px]/dashboard:flex @[1100px]/dashboard:flex-col @[1100px]/dashboard:overflow-y-hidden @[1100px]/dashboard:rounded-2xl @[1100px]/dashboard:border @[1100px]/dashboard:border-gray-200 @[1100px]/dashboard:bg-white @[1100px]/dashboard:p-1 @[1100px]/dashboard:shadow-sm')}`}
       >
         {sidebarHeader && (
-          <div className="mb-2 hidden shrink-0 @[768px]/dashboard:block">{sidebarHeader}</div>
+          <div className="mb-2 hidden shrink-0 @[1100px]/dashboard:block">{sidebarHeader}</div>
         )}
         <div
           className={
             sidebarOnDesktop
-              ? 'contents @[768px]/dashboard:block @[768px]/dashboard:flex-1 @[768px]/dashboard:min-h-0 @[768px]/dashboard:overflow-y-auto @[768px]/dashboard:overscroll-y-contain @[768px]/dashboard:[scrollbar-width:thin]'
-              : 'contents'
+              ? 'tabs-list-container contents @[1100px]/dashboard:block @[1100px]/dashboard:flex-1 @[1100px]/dashboard:min-h-0 @[1100px]/dashboard:overflow-y-auto @[1100px]/dashboard:overscroll-y-contain @[1100px]/dashboard:[scrollbar-width:thin]'
+              : 'tabs-list-container contents'
           }
         >
           {sidebarScrollHeader && (
-            <div className="mb-2 hidden @[768px]/dashboard:block">{sidebarScrollHeader}</div>
+            <div className="mb-2 hidden @[1100px]/dashboard:block">{sidebarScrollHeader}</div>
           )}
           <div
             ref={tabListRef}
             role="tablist"
             aria-label="Secciones"
-            className={`flex gap-2 overflow-x-auto pb-1 pt-1 ${sidebarOnDesktop ? '@[768px]/dashboard:flex-col @[768px]/dashboard:gap-0.5 @[768px]/dashboard:overflow-visible @[768px]/dashboard:p-0' : '@[768px]/dashboard:gap-1.5 @[768px]/dashboard:py-0.5'} ${
+            className={`flex gap-2 overflow-x-auto pb-1 pt-1 ${sidebarOnDesktop ? '@[1100px]/dashboard:flex-col @[1100px]/dashboard:gap-0.5 @[1100px]/dashboard:overflow-visible @[1100px]/dashboard:p-0' : '@[1100px]/dashboard:gap-1.5 @[1100px]/dashboard:py-0.5'} ${
               hideScrollbar
                 ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
                 : 'tabs-scrollbar'
@@ -633,8 +633,8 @@ const Tabs: React.FC<TabsProps> = ({
                     className={`group relative flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium outline-none transition-all cursor-pointer ${
                       isActive
                         ? 'bg-green-600 text-white border-green-600 shadow-sm'
-                        : `bg-white/70 text-gray-600 border-gray-200 hover:bg-gray-100 hover:border-gray-300 hover:shadow-sm ${sb('@[768px]/dashboard:border-transparent @[768px]/dashboard:bg-transparent @[768px]/dashboard:hover:shadow-none')}`
-                    } ${sidebarOnDesktop ? '@[768px]/dashboard:w-full @[768px]/dashboard:rounded-xl @[768px]/dashboard:justify-between @[768px]/dashboard:px-3 @[768px]/dashboard:py-0' : '@[768px]/dashboard:min-h-8 @[768px]/dashboard:gap-1.5 @[768px]/dashboard:px-3 @[768px]/dashboard:py-1 @[768px]/dashboard:text-xs'} focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-1`}
+                        : `bg-white/70 text-gray-600 border-gray-200 hover:bg-gray-100 hover:border-gray-300 hover:shadow-sm ${sb('@[1100px]/dashboard:border-transparent @[1100px]/dashboard:bg-transparent @[1100px]/dashboard:hover:shadow-none')}`
+                    } ${sidebarOnDesktop ? '@[1100px]/dashboard:w-full @[1100px]/dashboard:rounded-xl @[1100px]/dashboard:justify-between @[1100px]/dashboard:px-3 @[1100px]/dashboard:py-0' : '@[1100px]/dashboard:min-h-8 @[1100px]/dashboard:gap-1.5 @[1100px]/dashboard:px-3 @[1100px]/dashboard:py-1 @[1100px]/dashboard:text-xs'} focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-1`}
                   >
                     <IconLabel
                       label={tab.label}
@@ -654,12 +654,12 @@ const Tabs: React.FC<TabsProps> = ({
                     )}
                     {isActive && (
                       <span
-                        className={`${bottomOnMobile ? 'bottom-tab-ring' : ''} absolute inset-0 rounded-full ring-2 ring-green-500/40 pointer-events-none ${sb('@[768px]/dashboard:hidden')}`}
+                        className={`${bottomOnMobile ? 'bottom-tab-ring' : ''} absolute inset-0 rounded-full ring-2 ring-green-500/40 pointer-events-none ${sb('@[1100px]/dashboard:hidden')}`}
                       />
                     )}
                   </button>
                   {showSubTabs && (
-                    <div className="hidden @[768px]/dashboard:flex flex-col gap-0 border-l-2 border-green-100 ml-3 pl-1 my-0.5">
+                    <div className="hidden @[1100px]/dashboard:flex flex-col gap-0 border-l-2 border-green-100 ml-3 pl-1 my-0.5">
                       {menu.labels.map((label, subIndex) => {
                         const isSubActive =
                           isActive && subIndex === (menu.activeIndex ?? activeSubTab)
@@ -699,7 +699,7 @@ const Tabs: React.FC<TabsProps> = ({
             })}
             {trailingAction && (
               <div
-                className={`${bottomOnMobile ? 'hidden @[768px]/dashboard:flex' : 'flex'} items-center ml-1 ${sb('@[768px]/dashboard:ml-0 @[768px]/dashboard:mt-1 @[768px]/dashboard:border-t @[768px]/dashboard:border-gray-100 @[768px]/dashboard:px-2 @[768px]/dashboard:pt-2')}`}
+                className={`${bottomOnMobile ? 'hidden @[1100px]/dashboard:flex' : 'flex'} items-center ml-1 ${sb('@[1100px]/dashboard:ml-0 @[1100px]/dashboard:mt-1 @[1100px]/dashboard:border-t @[1100px]/dashboard:border-gray-100 @[1100px]/dashboard:px-2 @[1100px]/dashboard:pt-2')}`}
               >
                 {trailingAction}
               </div>
@@ -707,7 +707,7 @@ const Tabs: React.FC<TabsProps> = ({
           </div>
           {!hideScrollbar && scrollbar.visible && (
             <div
-              className={`tabs-scrollbar-track ${sb('@[768px]/dashboard:hidden')}`}
+              className={`tabs-scrollbar-track ${sb('@[1100px]/dashboard:hidden')}`}
               aria-hidden="true"
               style={{
                 width: '100%',
@@ -733,7 +733,7 @@ const Tabs: React.FC<TabsProps> = ({
         </div>
       </div>
       <SubTabsContext.Provider value={sidebarOnDesktop ? registerSubTabs : null}>
-        <div className={`min-w-0 ${sb('@[768px]/dashboard:flex-1')}`}>
+        <div className={`min-w-0 ${sb('@[1100px]/dashboard:flex-1')}`}>
           {tabs[activeTab]?.description && (
             <p className="mt-1 px-2 text-xs leading-4 text-gray-500">
               {tabs[activeTab].description}

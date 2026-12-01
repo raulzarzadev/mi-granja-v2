@@ -7,6 +7,10 @@ last_updated: 2026-11-16
 
 # Historial de decisiones
 
+## 2026-12-01 — Navegación en tablet
+
+El dashboard usa la barra inferior y el botón flotante de creación cuando dispone de menos de 1100 px. A partir de ese ancho, el acceso al asistente y la creación aparecen en el menú lateral.
+
 ## 2026-11-16 — Pestaña Recordatorios en el dashboard
 
 El menú lateral (escritorio) y la barra inferior (móvil) suman la pestaña

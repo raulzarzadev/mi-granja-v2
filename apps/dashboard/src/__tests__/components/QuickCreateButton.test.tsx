@@ -6,6 +6,7 @@ import {
 import QuickCreateButton from '@/components/Dashboard/QuickCreateButton'
 
 const mockPush = jest.fn()
+jest.mock('@/hooks/useExpenseAccess', () => ({ useExpenseAccess: () => false }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 
 function SelectAnimals() {

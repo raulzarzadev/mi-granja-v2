@@ -53,7 +53,7 @@ const Navbar: React.FC = () => {
   if (user === undefined || isLoading) {
     return (
       <nav className="bg-green-600 text-white shadow-lg animate-pulse">
-        <div className="max-w-7xl mx-auto px-4 @[640px]/navbar:px-6 @[768px]/navbar:px-8">
+        <div className="max-w-7xl mx-auto px-4 @[640px]/navbar:px-6 @[1100px]/navbar:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-4">
               <div className="flex-shrink-0">
@@ -74,10 +74,10 @@ const Navbar: React.FC = () => {
 
   return (
     <nav className="bg-gradient-to-r from-green-700 via-green-600 to-green-700 text-white shadow-lg relative z-50 @container/navbar">
-      <div className="mx-auto w-full min-w-0 max-w-7xl px-2 @[360px]/navbar:px-4 @[640px]/navbar:px-6 @[768px]/navbar:px-8">
-        <div className="grid min-h-16 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 py-2 @[768px]/navbar:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="mx-auto w-full min-w-0 max-w-7xl px-2 @[360px]/navbar:px-4 @[640px]/navbar:px-6 @[1100px]/navbar:px-8">
+        <div className="grid min-h-16 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 py-2 @[1100px]/navbar:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           {/* Logo */}
-          <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-self-start @[768px]/navbar:col-start-2 @[768px]/navbar:justify-self-center">
+          <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-self-start @[1100px]/navbar:col-start-2 @[1100px]/navbar:justify-self-center">
             <div className="flex-shrink-0">
               <Link href="/" aria-label="Inicio">
                 <BrandLogo variant="blanco" height={70} width={70} />
@@ -87,7 +87,7 @@ const Navbar: React.FC = () => {
 
           {/* Lado derecho */}
           <div
-            className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1 @[360px]/navbar:gap-2 @[640px]/navbar:gap-3 @[768px]/navbar:col-start-3 @[768px]/navbar:justify-end"
+            className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1 @[360px]/navbar:gap-2 @[640px]/navbar:gap-3 @[1100px]/navbar:col-start-3 @[1100px]/navbar:justify-end"
             ref={menuRef}
           >
             {/* Impersonación (mobile) */}
@@ -266,7 +266,7 @@ const Navbar: React.FC = () => {
             )}
           </div>
           {user && (
-            <div className="col-span-2 row-start-2 w-full min-w-0 max-w-sm justify-self-start @[768px]/navbar:col-span-1 @[768px]/navbar:col-start-1 @[768px]/navbar:row-start-1">
+            <div className="col-span-2 row-start-2 w-full min-w-0 max-w-sm justify-self-start @[1100px]/navbar:col-span-1 @[1100px]/navbar:col-start-1 @[1100px]/navbar:row-start-1">
               <FarmSwitcherBar inNavbar />
             </div>
           )}

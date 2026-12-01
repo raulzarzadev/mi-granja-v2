@@ -6,6 +6,7 @@ import {
   PiArrowDownLeft,
   PiArrowUpRight,
   PiCurrencyDollar,
+  PiImage,
   PiPackage,
   PiShoppingCart,
 } from 'react-icons/pi'
@@ -100,41 +101,64 @@ export default function SuppliesTab() {
             </p>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-              <table className="w-full text-sm">
+              <table className="block w-full text-sm md:table">
                 <caption className="sr-only">Existencias por producto</caption>
-                <thead className="bg-gray-50 text-left text-gray-500">
+                <thead className="sr-only bg-gray-50 text-left md:not-sr-only md:table-header-group text-gray-500">
                   <tr>
                     <th className="p-3">Producto</th>
+                    <th scope="col" className="w-16 p-2">
+                      Foto
+                    </th>
                     <th className="p-3">Categoría</th>
                     <th className="p-3">Existencias</th>
                     <th className="p-3">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="block divide-y divide-gray-100 md:table-row-group">
                   {filtered.map((item) => (
-                    <tr key={item.id}>
-                      <td className="p-3">
+                    <tr
+                      key={item.id}
+                      className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-3 p-3 md:table-row md:p-0"
+                    >
+                      <td className="col-start-2 row-start-1 min-w-0 md:p-3">
                         <button
                           type="button"
-                          className="min-h-11 cursor-pointer text-left font-medium hover:text-green-700"
+                          className="min-h-11 max-w-full cursor-pointer text-left [overflow-wrap:anywhere] font-medium hover:text-green-700"
                           onClick={() => setHistoryId(item.id)}
                         >
                           {item.name}
                         </button>
+                      </td>
+                      <td className="col-start-1 row-span-2 row-start-1 md:p-2">
                         <button
                           type="button"
-                          className="block min-h-11 cursor-pointer text-sm text-green-700 hover:underline"
+                          aria-label={`${item.photoUrls?.length ? 'Ver fotos' : 'Agregar fotos'} de ${item.name}`}
+                          className="grid size-11 cursor-pointer place-items-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-gray-500 hover:border-green-600 focus-visible:outline-2 focus-visible:outline-green-700"
                           onClick={() => setPhotoSupply(item)}
                         >
-                          Fotos ({item.photoUrls?.length || 0})
+                          {item.photoUrls?.[0] ? (
+                            <img
+                              src={item.photoUrls[0]}
+                              alt=""
+                              width={44}
+                              height={44}
+                              loading="lazy"
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            <PiImage size={20} aria-hidden />
+                          )}
                         </button>
                       </td>
-                      <td className="p-3">{categoryLabels[item.category]}</td>
-                      <td className="whitespace-nowrap p-3 font-semibold tabular-nums">
+                      <td className="col-start-2 row-start-2 text-gray-500 md:p-3">
+                        {categoryLabels[item.category]}
+                      </td>
+                      <td className="col-span-2 mt-3 font-semibold tabular-nums md:mt-0 md:whitespace-nowrap md:p-3">
+                        <span className="font-normal text-gray-500 md:hidden">Existencias · </span>
                         {formatSupplyQuantity(item.stockMilli, item.unit)}
                       </td>
-                      <td className="p-3">
-                        <div className="flex gap-1">
+                      <td className="col-span-2 mt-2 md:mt-0 md:p-3">
+                        <div className="flex flex-wrap gap-1 max-md:[&>button]:min-h-11">
                           <Button
                             size="sm"
                             variant="ghost"
@@ -157,8 +181,8 @@ export default function SuppliesTab() {
                     </tr>
                   ))}
                   {filtered.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="p-6 text-center text-gray-500">
+                    <tr className="block md:table-row">
+                      <td colSpan={5} className="block p-6 text-center md:table-cell text-gray-500">
                         No hay productos con esa búsqueda.
                       </td>
                     </tr>
