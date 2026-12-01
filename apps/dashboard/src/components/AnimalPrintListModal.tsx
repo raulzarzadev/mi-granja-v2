@@ -133,13 +133,13 @@ export default function AnimalPrintListModal({
       {sorted.length === 0 ? (
         <div className="text-center text-gray-500 py-8 text-sm">Sin animales en esta categoría</div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+        <div className="columns-2 gap-2 sm:columns-3 md:columns-4">
           {sorted.map((animal) => {
             const isChecked = checked.has(animal.id)
             return (
               <label
                 key={animal.id}
-                className="inline-flex items-center gap-2 min-h-11 rounded px-1 py-1 cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-600"
+                className="mb-2 flex min-h-11 break-inside-avoid items-center gap-2 rounded px-1 py-1 cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-600"
               >
                 <input
                   type="checkbox"
