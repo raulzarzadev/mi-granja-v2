@@ -65,7 +65,7 @@ export default function AnimalPrintListModal({
     const rows = sorted
       .map((animal) => {
         const isChecked = checked.has(animal.id)
-        const box = isChecked ? '☑' : '☐'
+        const box = isChecked ? '✓' : ''
         const number = animal.animalNumber || animal.id.slice(0, 6)
         const gender = animal_gender_config[animal.gender]
         const genderClass = animal.gender === 'hembra' ? 'female' : 'male'
@@ -84,16 +84,16 @@ export default function AnimalPrintListModal({
   * { box-sizing: border-box; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 24px; color: #111; }
   h1 { font-size: 18px; margin: 0 0 16px; }
-  .meta { font-size: 12px; color: #555; margin-bottom: 16px; }
-  ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; }
-  li { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 0; break-inside: avoid; }
-  .box { font-size: 16px; width: 18px; display: inline-block; }
-  .num { font-weight: 500; }
-  .gender { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 9999px; font-size: 14px; font-weight: 700; }
+  .meta { font-size: 12px; color: #555; margin-bottom: 8px; }
+  ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(${Math.max(1, Math.ceil(sorted.length / 3))}, auto); grid-auto-flow: column; gap: 7pt 10pt; }
+  li { display: flex; align-items: center; gap: 3pt; font-size: 10pt; line-height: 1.1; padding: 2pt 0; break-inside: avoid; }
+  .box { margin-inline-end: 3pt; display: inline-grid; place-items: center; flex: 0 0 13pt; height: 13pt; border: 1pt solid #444; border-radius: 2.5pt; font-size: 11pt; font-weight: 700; line-height: 1; }
+  .num { font-size: 14pt; font-weight: 700; overflow-wrap: anywhere; }
+  .gender { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 12pt; height: 14pt; border-radius: 9999px; font-size: 14px; font-weight: 700; }
   .gender.female { background: #fce7f3; color: #db2777; }
   .gender.male { background: #dbeafe; color: #2563eb; }
   .gender svg { width: 12px; height: 16px; fill: currentColor; }
-  .age { color: #6b7280; }
+  .age { margin-inline-start: 2pt; color: #6b7280; }
   @media print { body { padding: 12px; } }
 </style>
 </head>
