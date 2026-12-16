@@ -139,3 +139,15 @@ describe('AiPlanUsage completo (/plan)', () => {
     expect(document.querySelector('details')).toBeNull()
   })
 })
+
+it('muestra IA ilimitada en el plan y el chat sin indicar cuota agotada', async () => {
+  jest.mocked(fetch).mockResolvedValue(ok({ ...daily, mode: 'unlimited', limit: 0, remaining: 0 }))
+  render(
+    <>
+      <AiPlanUsage />
+      <AiPlanUsage compact />
+    </>,
+  )
+  await waitFor(() => expect(screen.getAllByText('IA ilimitada')).toHaveLength(2))
+  expect(screen.queryByText('Límite diario')).toBeNull()
+})

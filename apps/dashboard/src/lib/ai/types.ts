@@ -74,7 +74,7 @@ export type AnimalListAiResponse = z.infer<typeof animalListAiResponseSchema>
 export interface AiUsageResult {
   resetsAt?: string
   renewalCancelled?: boolean
-  mode?: 'daily' | 'credits'
+  mode?: 'daily' | 'credits' | 'unlimited'
   creditBalanceUsd?: number
   limit: number
   used: number

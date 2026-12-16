@@ -116,6 +116,8 @@ Administración → IA muestra consumo por cliente desde `aiUsage`: consultas ex
 
 Cuotas: `settings/aiBilling` es la política privada de administrador; `subscriptions/{uid}` acredita tier/estado; `aiCreditWallets/{uid}` guarda ciclo pagado, presupuesto interno, créditos y gasto; su subcolección `grants` conserva facturas/ciclos; `aiUsageReservations/{id}` controla admisión y liquidación idempotente. `aiUsage` sigue siendo la fuente de estadísticas diarias, ahora con costo real reportado de BYOK y conteo de consultas sin costo informado. No enviar presupuesto interno al modelo ni al cliente como saldo visible.
 
+GET y PUT de `/api/admin/ai-access?userId=…` exigen un correo administrador autorizado. El documento privado `aiChatHistory/{uid}/settings/access` guarda enabled, until (YYYY-MM-DD inclusive o null), updatedBy, updatedAt y el bloqueo de la solicitud. La subcolección changes audita cada cambio. El modo unlimited suma consumo en aiUsage y se excluye de la cuota diaria mediante unlimitedCount.
+
 Fotos de animales: `Animal.imageUrl` es portada y `imageUrls` la galería. La UI
 comprime antes de subir a Storage; el respaldo conserva enlaces. Estos campos
 no demuestran eventos de sanidad ni parentescos y el asistente no analiza ni carga

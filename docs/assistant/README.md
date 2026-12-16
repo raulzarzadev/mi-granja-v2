@@ -197,6 +197,8 @@ El catálogo sube a `OPERATION_VERSION=2`: las propuestas de versión 1 requiere
 
 ## Cuotas y créditos configurables
 
+Admin → Usuarios → IA ilimitada permite elegir el plan habitual, acceso permanente o un último día incluido en America/Mazatlan. El permiso abarca el chat y la lectura de aretes de esa cuenta. Las consultas siguen generando costos y estadísticas. El modal muestra el consumo histórico y los costos reportados del usuario.
+
 Admin → IA → Créditos de IA por plan administra `settings/aiBilling` mediante una API exclusiva de administrador. Valores iniciales: 3 consultas diarias, plan Pro, regalo mensual de USD 5 en créditos y presupuesto interno de USD 1. Los demás planes sin regalo elegible conservan la cuota diaria. La configuración del precio del plan permanece en Admin → Precios; la política de IA identifica el tier, sin fijar un precio en código.
 
 El regalo solo se acredita con `invoice.paid` de Stripe, factura positiva de creación/renovación mensual, línea correspondiente al tier configurado y periodo mensual. Suscripción de prueba, asignación manual, checkout sin pago, factura de importe cero o prorrateo no abonan. Se guarda un grant por suscripción/ciclo para evitar duplicados. Un ciclo nuevo sustituye el saldo anterior (sin acumulación); un webhook antiguo no reinicia el gasto. Los cambios de política aplican a futuros regalos y la cuota diaria vigente, no a saldos ya otorgados.

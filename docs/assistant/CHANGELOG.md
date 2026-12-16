@@ -7,6 +7,10 @@ last_updated: 2026-11-16
 
 # Historial de decisiones
 
+## 2026-12-15 — IA ilimitada por cuenta
+
+Admin puede conceder, limitar por fecha y revocar el acceso ilimitado desde Usuarios. La reserva conserva el registro de costos y tokens sin modificar créditos, suscripciones ni permisos de granja. Se probaron autorización, concurrencia, vencimiento y liquidación idempotente.
+
 ## 2026-12-01 — Navegación en tablet
 
 El dashboard usa la barra inferior y el botón flotante de creación cuando dispone de menos de 1100 px. A partir de ese ancho, el acceso al asistente y la creación aparecen en el menú lateral.

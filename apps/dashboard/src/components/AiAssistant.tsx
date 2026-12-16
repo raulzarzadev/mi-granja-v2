@@ -26,7 +26,7 @@ import { authFetch } from '@/lib/auth-fetch'
 
 interface AiUsageView {
   limit?: number
-  mode?: 'daily' | 'credits'
+  mode?: 'daily' | 'credits' | 'unlimited'
   creditBalanceUsd?: number
   used: number
   remaining: number
@@ -460,7 +460,7 @@ function ScopedAiAssistant({
           {usage && (
             <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
               {usage.isUnlimited
-                ? usage.used
+                ? 'Ilimitada'
                 : usage.mode === 'credits'
                   ? `$${(usage.creditBalanceUsd ?? 0).toFixed(2)} IA`
                   : `${usage.remaining}/${usage.limit ?? 3}`}

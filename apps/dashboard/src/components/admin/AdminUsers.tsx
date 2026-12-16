@@ -7,12 +7,14 @@ import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import LoadingSpinner from '@/components/LoadingSpinner'
 import { type AdminUser, useAdminUsers } from '@/hooks/admin/useAdminUsers'
 import { animal_icon, animals_types_labels } from '@/types/animals'
+import AdminAiAccess from './AdminAiAccess'
 import AdminUserActions from './AdminUserActions'
 import AdminUserPlanModal from './AdminUserPlanModal'
 import AiUserHistory from './AiUserHistory'
 
 export default function AdminUsers() {
   const { users, isLoading, error, refreshUsers } = useAdminUsers()
+  const [accessUser, setAccessUser] = useState<AdminUser | null>(null)
   const [aiUser, setAiUser] = useState<AdminUser | null>(null)
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null)
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null)
@@ -156,6 +158,16 @@ export default function AdminUsers() {
                         Uso de IA
                       </button>
                       <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setAccessUser(user)
+                        }}
+                        className="min-h-11 cursor-pointer rounded-lg px-3 text-green-700 hover:bg-green-50"
+                      >
+                        IA ilimitada
+                      </button>
+                      <button
                         onClick={(e) => {
                           e.stopPropagation()
                           setSelectedUser(user)
@@ -284,6 +296,14 @@ export default function AdminUsers() {
         </table>
       </div>
 
+      {accessUser && (
+        <AdminAiAccess
+          key={accessUser.id}
+          userId={accessUser.id}
+          email={accessUser.email}
+          onClose={() => setAccessUser(null)}
+        />
+      )}
       {aiUser && (
         <AiUserHistory
           key={aiUser.id}

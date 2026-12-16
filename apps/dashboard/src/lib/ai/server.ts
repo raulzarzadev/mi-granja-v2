@@ -7,6 +7,7 @@ import { canManageExpenses } from '@/lib/expenses'
 import { getAdminFirestore } from '@/lib/firebase-admin'
 import { DEFAULT_PERMISSIONS } from '@/types/collaborators'
 import { FarmPermission } from '@/types/farm'
+import { accessPath, hasUnlimitedAccess } from './access'
 import { getAiBillingPolicy } from './billing-policy'
 import { AI_MONTHLY_INTERNAL_USD, actualProviderCostUsd } from './credits'
 import type { AiProvider } from './model-config'
@@ -68,8 +69,19 @@ function usageView(
   subscription: any,
   wallet: any,
   dailyLimit = AI_DAILY_LIMIT,
+  access?: FirebaseFirestore.DocumentData,
 ): AiUsageResult {
-  const used = Math.max(0, Number(daily?.count) || 0)
+  if (hasUnlimitedAccess(access, dateKey()))
+    return {
+      mode: 'unlimited',
+      isUnlimited: true,
+      allowed: true,
+      used: Number(daily?.count) || 0,
+      limit: 0,
+      remaining: 0,
+      totalTokens: Number(daily?.totalTokens) || 0,
+    }
+  const used = Math.max(0, (Number(daily?.count) || 0) - (Number(daily?.unlimitedCount) || 0))
   if (creditEligible(subscription, wallet)) {
     const balance =
       (Math.max(
@@ -114,21 +126,37 @@ export async function reserveAiUse(userId: string): Promise<string> {
     dailyRef = db.doc(`aiUsage/${userId}_${day}`),
     walletRef = db.doc(`aiCreditWallets/${userId}`)
   await db.runTransaction(async (tx) => {
-    const [daily, sub, wallet] = await Promise.all([
+    const [daily, sub, wallet, access] = await Promise.all([
       tx.get(dailyRef),
       tx.get(db.doc(`subscriptions/${userId}`)),
       tx.get(walletRef),
+      tx.get(db.doc(accessPath(userId))),
     ])
-    const usage = usageView(daily.data(), sub.data(), wallet.data(), policy.freeDailyQueries)
+    const usage = usageView(
+      daily.data(),
+      sub.data(),
+      wallet.data(),
+      policy.freeDailyQueries,
+      access.data(),
+    )
     if (!usage.allowed) throw new AiQuotaError(aiQuotaMessage(usage), usage)
+    if (usage.isUnlimited) {
+      if (Number(access.data()?.lockUntil) > Date.now())
+        throw new AiQuotaError('Hay una consulta de IA en curso. Espera a que termine.', usage)
+      tx.update(db.doc(accessPath(userId)), { inFlight: id, lockUntil: Date.now() + 300000 })
+      tx.set(db.doc(`aiUsageReservations/${id}`), {
+        userId,
+        day,
+        mode: 'unlimited',
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      })
+      return
+    }
     const paid = usage.mode === 'credits'
     if (paid && wallet.data()?.inFlight)
       throw new AiQuotaError('Hay una consulta de IA en curso. Espera a que termine.', usage)
-    if (
-      !paid &&
-      (Number(daily.data()?.count) || 0) + (Number(daily.data()?.reserved) || 0) >=
-        policy.freeDailyQueries
-    )
+    if (!paid && usage.used + (Number(daily.data()?.reserved) || 0) >= policy.freeDailyQueries)
       throw new AiQuotaError(aiQuotaMessage(usage), usage)
     tx.set(db.doc(`aiUsageReservations/${id}`), {
       userId,
@@ -150,11 +178,17 @@ export async function releaseAiUse(userId: string, id: string) {
     ref = db.doc(`aiUsageReservations/${id}`),
     wallet = db.doc(`aiCreditWallets/${userId}`)
   await db.runTransaction(async (tx) => {
-    const [snap, walletSnap] = await Promise.all([tx.get(ref), tx.get(wallet)])
+    const [snap, walletSnap, access] = await Promise.all([
+      tx.get(ref),
+      tx.get(wallet),
+      tx.get(db.doc(accessPath(userId))),
+    ])
     const data = snap.data()
     if (!data || data.userId !== userId || data.status !== 'pending') return
     tx.update(ref, { status: 'failed' })
-    if (data.mode === 'daily')
+    if (data.mode === 'unlimited' && access.data()?.inFlight === id)
+      tx.update(db.doc(accessPath(userId)), { inFlight: null, lockUntil: null })
+    else if (data.mode === 'daily')
       tx.set(
         db.doc(`aiUsage/${userId}_${data.day}`),
         { reserved: FieldValue.increment(-1) },
@@ -179,10 +213,11 @@ export async function consumeDailyAiUse(
   const tokens = usageNumber(providerUsage, ['total_tokens', 'totalTokens']),
     actualCost = actualProviderCostUsd(providerUsage)
   return db.runTransaction(async (tx) => {
-    const [reservation, sub, wallet] = await Promise.all([
+    const [reservation, sub, wallet, access] = await Promise.all([
       tx.get(reservationRef),
       tx.get(db.doc(`subscriptions/${userId}`)),
       tx.get(walletRef),
+      tx.get(db.doc(accessPath(userId))),
     ])
     const r = reservation.data()
     if (!r || r.userId !== userId) throw new Error('Reserva de IA inválida.')
@@ -190,10 +225,11 @@ export async function consumeDailyAiUse(
       snap = await tx.get(ref),
       daily = snap.data() ?? {}
     if (r.status === 'completed')
-      return usageView(daily, sub.data(), wallet.data(), policy.freeDailyQueries)
+      return usageView(daily, sub.data(), wallet.data(), policy.freeDailyQueries, access.data())
     if (r.status !== 'pending') throw new Error('La reserva no está pendiente.')
     const next = {
       ...daily,
+      unlimitedCount: (Number(daily.unlimitedCount) || 0) + (r.mode === 'unlimited' ? 1 : 0),
       count: (Number(daily.count) || 0) + 1,
       totalTokens: (Number(daily.totalTokens) || 0) + tokens,
       totalCost: (Number(daily.totalCost) || 0) + (actualCost ?? 0),
@@ -204,6 +240,7 @@ export async function consumeDailyAiUse(
         userId,
         dateKey: r.day,
         count: next.count,
+        unlimitedCount: next.unlimitedCount,
         totalTokens: next.totalTokens,
         totalCost: next.totalCost,
         ...(r.mode === 'daily' ? { reserved: FieldValue.increment(-1) } : {}),
@@ -222,6 +259,8 @@ export async function consumeDailyAiUse(
       },
       { merge: true },
     )
+    if (r.mode === 'unlimited' && access.data()?.inFlight === reservationId)
+      tx.update(db.doc(accessPath(userId)), { inFlight: null, lockUntil: null })
     let nextWallet = wallet.data()
     if (r.mode === 'credits' && nextWallet?.inFlight === reservationId) {
       // Si cambió de ciclo, el gasto sigue en el ciclo al que se autorizó.
@@ -245,19 +284,30 @@ export async function consumeDailyAiUse(
       totalTokens: tokens,
       completedAt: new Date().toISOString(),
     })
-    return { ...usageView(next, sub.data(), nextWallet, policy.freeDailyQueries), allowed: true }
+    return {
+      ...usageView(next, sub.data(), nextWallet, policy.freeDailyQueries, access.data()),
+      allowed: true,
+    }
   })
 }
 
 export async function getDailyAiUsage(userId: string): Promise<AiUsageResult> {
   const policy = await getAiBillingPolicy()
   const db = getAdminFirestore()
-  const [daily, sub, wallet] = await Promise.all([
+  const [daily, sub, wallet, access] = await Promise.all([
     db.doc(`aiUsage/${userId}_${dateKey()}`).get(),
     db.doc(`subscriptions/${userId}`).get(),
     db.doc(`aiCreditWallets/${userId}`).get(),
+    db.doc(accessPath(userId)).get(),
   ])
-  const usage = usageView(daily.data(), sub.data(), wallet.data(), policy.freeDailyQueries)
+  const usage = usageView(
+    daily.data(),
+    sub.data(),
+    wallet.data(),
+    policy.freeDailyQueries,
+    access.data(),
+  )
+  if (usage.isUnlimited) return usage
   if (usage.mode === 'credits') {
     return {
       ...usage,

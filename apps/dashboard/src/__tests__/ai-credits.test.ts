@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { actualProviderCostUsd, grantPaidAiCredits } from '@/lib/ai/credits'
-import { consumeDailyAiUse, getDailyAiUsage, reserveAiUse } from '@/lib/ai/server'
+import { consumeDailyAiUse, getDailyAiUsage, releaseAiUse, reserveAiUse } from '@/lib/ai/server'
 import { getAdminFirestore } from '@/lib/firebase-admin'
 
 jest.mock('@/lib/firebase-admin', () => ({ getAdminFirestore: jest.fn() }))
@@ -158,4 +158,39 @@ it('informa fin del ciclo acreditado y distingue renovación cancelada', async (
   const usage = await getDailyAiUsage('u')
   expect(usage.resetsAt).toBe(new Date(payment.periodEnd * 1000).toISOString())
   expect(usage.renewalCancelled).toBe(true)
+})
+
+const access = 'aiChatHistory/u/settings/access'
+it('conserva créditos, registra el consumo una vez y admite una consulta ilimitada a la vez', async () => {
+  await activate()
+  data.set(access, { enabled: true, until: null })
+  expect((await getDailyAiUsage('u')).isUnlimited).toBe(true)
+  const id = await reserveAiUse('u')
+  await expect(reserveAiUse('u')).rejects.toThrow('en curso')
+  for (let i = 0; i < 2; i++)
+    await consumeDailyAiUse('u', { cost: 0.2, total_tokens: 123 }, undefined, id)
+  expect(data.get('aiUsage/u_2026-11-02')).toMatchObject({
+    count: 1,
+    unlimitedCount: 1,
+    totalTokens: 123,
+    totalCost: 0.2,
+  })
+  await releaseAiUse('u', await reserveAiUse('u'))
+  data.set(access, { enabled: false, until: null })
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(5)
+})
+it('respeta el último día de Mazatlán, revocación y aislamiento entre usuarios', async () => {
+  data.set(access, { enabled: true, until: '2026-11-02' })
+  expect((await getDailyAiUsage('v')).mode).toBe('daily')
+  for (let i = 0; i < 4; i++)
+    await consumeDailyAiUse('u', { cost: 0 }, undefined, await reserveAiUse('u'))
+  data.set(access, { enabled: false, until: null })
+  expect((await getDailyAiUsage('u')).remaining).toBe(3)
+  data.set(access, { enabled: true, until: '2026-11-02' })
+  jest.setSystemTime(new Date('2026-11-03T06:59:59Z'))
+  expect((await getDailyAiUsage('u')).mode).toBe('unlimited')
+  jest.advanceTimersByTime(1000)
+  expect((await getDailyAiUsage('u')).mode).toBe('daily')
+  data.set(access, { enabled: true, until: '2027-02-30' })
+  expect((await getDailyAiUsage('u')).mode).toBe('daily')
 })

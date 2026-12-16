@@ -9,7 +9,7 @@ import { authFetch } from '@/lib/auth-fetch'
 interface Usage {
   resetsAt?: string | null
   renewalCancelled?: boolean
-  mode: 'daily' | 'credits'
+  mode: 'daily' | 'credits' | 'unlimited'
   limit: number
   used: number
   remaining: number
@@ -86,7 +86,7 @@ function useAiUsage(refreshKey?: string) {
         if (!response.ok) throw new Error('No disponible')
         const data = await response.json()
         if (
-          !['daily', 'credits'].includes(data?.mode) ||
+          !['daily', 'credits', 'unlimited'].includes(data?.mode) ||
           ![data.used, data.limit, data.remaining].every(
             (n) => typeof n === 'number' && Number.isFinite(n),
           )
@@ -227,6 +227,8 @@ function CompactUsage({ refreshKey }: { refreshKey?: string }) {
     )
   }
 
+  if (usage.mode === 'unlimited')
+    return <span className="text-sm font-semibold text-green-700">IA ilimitada</span>
   const d = describe(usage)
   return (
     <section aria-label="Consumo de IA" className="shrink-0 space-y-1 px-1">
@@ -274,6 +276,15 @@ function CompactUsage({ refreshKey }: { refreshKey?: string }) {
 /** Sección completa en /plan: mismas cifras y textos, sin desplegable. */
 function FullUsage() {
   const { usage, error, retry, loading } = useAiUsage()
+  if (usage?.mode === 'unlimited')
+    return (
+      <section className="rounded-xl border bg-white p-5">
+        <h2 className="font-semibold">IA ilimitada</h2>
+        <p className="text-sm text-slate-600">
+          El chat y la lectura de aretes no consumen créditos mientras tengas este permiso.
+        </p>
+      </section>
+    )
   const d = usage ? describe(usage) : null
   return (
     <section
