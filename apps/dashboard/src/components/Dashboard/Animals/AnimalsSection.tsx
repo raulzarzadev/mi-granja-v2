@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
+import AnimalTag from '@/components/AnimalTag'
 import { useAppFeedback } from '@/components/AppFeedbackProvider'
 import Button from '@/components/buttons/Button'
 import NumbersTab from '@/components/Dashboard/Animals/NumbersTab'
@@ -1123,12 +1124,22 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-gray-500">Macho</span>
-                  <span className="font-medium">
-                    {male?.animalNumber || '?'}{' '}
-                    <span className="text-xs text-gray-400">
-                      {male ? animals_types_labels[male.type] : ''}
-                    </span>
-                  </span>
+                  {male ? (
+                    <ModalAnimalDetails
+                      animal={male}
+                      triggerComponent={
+                        <button
+                          type="button"
+                          aria-label={`Ver animal ${male.animalNumber}`}
+                          className="min-h-11 cursor-pointer rounded-md hover:shadow-sm focus-visible:ring-2 focus-visible:ring-green-600"
+                        >
+                          <AnimalTag animal={male} size="md" trailing={male.name} />
+                        </button>
+                      }
+                    />
+                  ) : (
+                    'Animal no disponible'
+                  )}
                 </div>
                 <div>
                   <p className="text-sm text-gray-500 mb-2">
@@ -1182,9 +1193,10 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
                                 triggerComponent={
                                   <button
                                     type="button"
-                                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer transition-all hover:shadow-sm ${CHIP_COLORS[g.key]} hover:opacity-80`}
+                                    aria-label={`Ver animal ${fem.animalNumber}`}
+                                    className="min-h-11 cursor-pointer rounded-md hover:shadow-sm focus-visible:ring-2 focus-visible:ring-green-600"
                                   >
-                                    {fem.animalNumber}
+                                    <AnimalTag animal={fem} size="md" />
                                   </button>
                                 }
                               />

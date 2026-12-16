@@ -1,8 +1,8 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import AnimalTag from '@/components/AnimalTag'
 import {
-  CHIP_COLORS,
   groupFemalesByStatus,
   sortFemalesByAnimalNumber,
 } from '@/components/Dashboard/Animals/helpers/breedingViewHelpers'
@@ -133,15 +133,14 @@ export default function ModalBreedingDetails({
     }
   }
   const groups = groupFemalesByStatus(record.femaleBreedingInfo, animals, record)
-  const animalButton = (animal: Animal, className = '') => (
+  const animalButton = (animal: Animal) => (
     <button
       type="button"
       onClick={() => onOpenAnimal(animal.id)}
       aria-label={`Ver animal ${animal.animalNumber}`}
-      className={`min-h-11 cursor-pointer rounded-full border px-3 py-2 text-sm font-medium hover:opacity-80 focus-visible:ring-2 focus-visible:ring-green-600 ${className}`}
+      className="min-h-11 cursor-pointer rounded-md hover:shadow-sm focus-visible:ring-2 focus-visible:ring-green-600"
     >
-      {animal.animalNumber}
-      {animal.name ? ` · ${animal.name}` : ''}
+      <AnimalTag animal={animal} size="md" trailing={animal.name} />
     </button>
   )
   return (
@@ -241,7 +240,7 @@ export default function ModalBreedingDetails({
                               </button>
                             )}
                           {animal ? (
-                            animalButton(animal, CHIP_COLORS[group.key])
+                            animalButton(animal)
                           ) : (
                             <span className="text-sm text-gray-500">Animal no disponible</span>
                           )}

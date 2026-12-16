@@ -651,7 +651,12 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
                             </span>
                             <span className="flex shrink-0 items-center gap-1">
                               {inbreedingEstimate ? (
-                                <InbreedingIndex estimate={inbreedingEstimate} />
+                                <InbreedingIndex
+                                  estimate={inbreedingEstimate}
+                                  male={selectedMale}
+                                  animals={animals}
+                                  femaleIds={[animal.id]}
+                                />
                               ) : null}
                               <ButtonClose
                                 onClick={() => handleRemoveFemale(animal.id)}

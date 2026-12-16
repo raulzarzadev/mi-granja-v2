@@ -27,6 +27,22 @@ export function estimateOffspringInbreeding(
   animals: Animal[],
   maxGenerations = MAX_PEDIGREE_GENERATIONS,
 ): InbreedingEstimate {
+  return calculate(female, male, animals, maxGenerations)
+}
+
+export function describeInbreeding(female: Animal, male: Animal, animals: Animal[]) {
+  const ancestors = new Set<string>()
+  const estimate = calculate(female, male, animals, MAX_PEDIGREE_GENERATIONS, ancestors)
+  return { ...estimate, ancestors: [...ancestors] }
+}
+
+function calculate(
+  female: Animal,
+  male: Animal,
+  animals: Animal[],
+  maxGenerations: number,
+  ancestors?: Set<string>,
+): InbreedingEstimate {
   const byId = new Map(animals.map((animal) => [animal.id, animal]))
   const byNumber = new Map(animals.map((animal) => [animal.animalNumber, animal]))
   const resolve = (id: string) => byId.get(id) ?? byNumber.get(id)
@@ -77,6 +93,7 @@ export function estimateOffspringInbreeding(
 
         const femaleDistance = leftPath.length - 1
         const maleDistance = rightPath.length - 1
+        ancestors?.add(ancestorId)
         coefficient += 0.5 ** (femaleDistance + maleDistance + 1)
       }
     }

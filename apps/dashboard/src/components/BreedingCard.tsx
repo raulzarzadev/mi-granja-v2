@@ -511,7 +511,14 @@ const BreedingCard: React.FC<BreedingCardProps> = ({
                         </div>
                         <div className="flex shrink-0 items-center gap-0.5">
                           {femaleAnimal.inbreedingEstimate ? (
-                            <InbreedingIndex estimate={femaleAnimal.inbreedingEstimate} compact />
+                            <InbreedingIndex
+                              estimate={femaleAnimal.inbreedingEstimate}
+                              compact
+                              male={male}
+                              animals={animals}
+                              femaleIds={[animal.id]}
+                              breedingId={record.breedingId}
+                            />
                           ) : null}
                         </div>
                       </div>

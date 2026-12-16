@@ -443,3 +443,7 @@ En `move_supply`, kind=sale requiere producto existente, cantidad, unidad e impo
 ## Animales perdidos en Estadísticas
 
 En Animales → Estadísticas → Etapas, pulsa Perdidos para ver la lista. Todos, Machos y Hembras ajustan el conteo y la lista.
+
+## 2026-12-15 — Parentesco en empadres
+
+En Empadres, pulsa el índice de consanguinidad para consultar los cruces. En el detalle del empadre, pulsa la etiqueta de un animal para abrir sus detalles.

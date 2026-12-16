@@ -7,6 +7,10 @@ last_updated: 2026-11-16
 
 # Historial de decisiones
 
+## 2026-12-15 — Parentesco en empadres
+
+Se reutilizan las etiquetas de animales en el detalle. El índice abre una consulta de parentesco sin cambiar el cálculo, los registros ni las acciones del asistente.
+
 ## 2026-12-15 — Perdidos en Estadísticas
 
 Se muestra Perdidos junto a Descarte en Etapas. Muertos queda en Bajas. No cambia el estado de ningún animal ni se añaden acciones al chat.

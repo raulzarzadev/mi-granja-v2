@@ -253,3 +253,7 @@ Las ventas de insumos se conservan en supplyMovements con kind=sale y amountCent
 ## Animales perdidos en Estadísticas
 
 La tarjeta Perdidos consulta el estado perdido de los animales filtrados de la granja. No es una etapa productiva y no suma al total de activos, edades ni áreas.
+
+## 2026-12-15 — Parentesco en empadres
+
+La tabla de empadres muestra el índice máximo del grupo sobre 10. El detalle ordena los cruces con parentesco por coeficiente estimado de la cría e identifica antepasados comunes en hasta cinco generaciones. Un cero indica que no se detectó parentesco con la genealogía disponible.

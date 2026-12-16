@@ -205,7 +205,15 @@ const BreedingTable: React.FC<BreedingTableProps> = ({
         label: 'Consang.',
         sortable: true,
         sortFn: (a, b) => a.highestInbreeding.index - b.highestInbreeding.index,
-        render: (row) => <InbreedingIndex estimate={row.highestInbreeding} />,
+        render: (row) => (
+          <InbreedingIndex
+            estimate={row.highestInbreeding}
+            male={row.male}
+            animals={animals}
+            femaleIds={row.record.femaleBreedingInfo.map((info) => info.femaleId)}
+            breedingId={row.record.breedingId}
+          />
+        ),
         className: 'text-center whitespace-nowrap',
         headerClassName: 'text-center',
       },
@@ -219,7 +227,7 @@ const BreedingTable: React.FC<BreedingTableProps> = ({
         headerClassName: 'hidden sm:table-cell',
       },
     ],
-    [],
+    [animals],
   )
 
   const finishTooltip =
