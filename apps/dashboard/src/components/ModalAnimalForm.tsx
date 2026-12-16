@@ -1,12 +1,14 @@
 'use client'
 
-import React from 'react'
+import React, { useId, useState } from 'react'
 import AnimalForm from '@/components/AnimalForm'
 import { Modal } from '@/components/Modal'
 import SimpleAnimalForm from '@/components/SimpleAnimalForm'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
 import { useModal } from '@/hooks/useModal'
 import { Animal } from '@/types/animals'
+import BirthRegistration from './BirthRegistration'
+import SegmentedControl from './inputs/SegmentedControl'
 
 interface ModalAnimalFormProps {
   open?: boolean
@@ -35,11 +37,22 @@ const ModalAnimalForm: React.FC<ModalAnimalFormProps> = ({
   triggerClassName,
   compact = false,
 }) => {
-  const { create: createAnimal, isLoading, animals } = useAnimalCRUD()
+  const { create: createAnimal, createMany, isLoading, animals } = useAnimalCRUD()
   const modal = useModal()
   const isOpen = open ?? modal.isOpen
   const openModal = modal.openModal
-  const closeModal = onClose ?? modal.closeModal
+  const [tab, setTab] = useState<'nuevo' | 'parto'>('nuevo')
+  const [savingBirth, setSavingBirth] = useState(false)
+  const [count, setCount] = useState(0)
+  const formId = useId()
+  const simple = mode === 'create' && formVariant === 'simple'
+  const birthMode = simple && !initialData && tab === 'parto'
+  const closeModal = () => {
+    setTab('nuevo')
+    setCount(0)
+    const dismiss = onClose ?? modal.closeModal
+    dismiss()
+  }
 
   const handleCreateAnimal = async (
     animalData: Omit<Animal, 'id' | 'farmerId' | 'createdAt' | 'updatedAt'>,
@@ -91,24 +104,82 @@ const ModalAnimalForm: React.FC<ModalAnimalFormProps> = ({
 
       <Modal
         isOpen={isOpen}
-        onClose={closeModal}
+        onClose={() => {
+          if (!savingBirth) closeModal()
+        }}
+        showCloseButton={!savingBirth}
+        mobileSheet={birthMode}
+        footer={
+          birthMode ? (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={savingBirth}
+                className="min-h-12 cursor-pointer rounded-xl border border-gray-300 px-4 font-medium hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                form={formId}
+                disabled={savingBirth || !count}
+                className="min-h-12 flex-1 cursor-pointer rounded-xl bg-green-700 px-3 font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingBirth
+                  ? 'Guardando…'
+                  : count === 1
+                    ? 'Registrar 1 cría'
+                    : count
+                      ? `Registrar ${count} crías`
+                      : 'Registrar crías'}
+              </button>
+            </div>
+          ) : undefined
+        }
         title={mode === 'create' ? 'Registrar Nuevo Animal' : 'Editar Animal'}
         size="lg"
       >
         <div className={formVariant === 'simple' ? 'p-0' : 'p-2 sm:p-4'}>
-          {mode === 'create' && formVariant === 'simple' ? (
-            <SimpleAnimalForm
-              onSubmit={handleCreateAnimal}
-              onCancel={closeModal}
-              onCreateMother={async (data) => {
-                const id = await createAnimal(data)
-                if (!id) throw new Error('No se pudo crear la madre')
-                return { ...data, id } as Animal
-              }}
-              isLoading={isLoading}
-              initialData={initialData}
-              existingAnimals={animals}
-            />
+          {simple ? (
+            <>
+              {!initialData && (
+                <div className="mb-4">
+                  <SegmentedControl
+                    fullWidth
+                    label="Tipo de registro"
+                    value={tab}
+                    onChange={setTab}
+                    disabled={isLoading || savingBirth}
+                    options={[
+                      { value: 'nuevo', label: 'Nuevo' },
+                      { value: 'parto', label: 'Parto' },
+                    ]}
+                  />
+                </div>
+              )}
+              <div hidden={birthMode}>
+                <SimpleAnimalForm
+                  onSubmit={handleCreateAnimal}
+                  onCancel={closeModal}
+                  isLoading={isLoading}
+                  initialData={initialData}
+                  existingAnimals={animals}
+                />
+              </div>
+              {!initialData && (
+                <div hidden={!birthMode}>
+                  <BirthRegistration
+                    formId={formId}
+                    animals={animals}
+                    createMany={createMany}
+                    onCount={setCount}
+                    onSaving={setSavingBirth}
+                    onCompleted={closeModal}
+                  />
+                </div>
+              )}
+            </>
           ) : (
             <AnimalForm
               onSubmit={handleCreateAnimal}

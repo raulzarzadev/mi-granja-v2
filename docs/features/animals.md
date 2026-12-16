@@ -7,6 +7,10 @@ last_updated: 2026-04-23
 
 # Animals
 
+## Registro de partos
+
+En Registrar nuevo animal → Parto, `BirthRegistration` comparte madre, especie y fecha entre las crías. Cada cría se agrega o edita con `OffspringFormModal`. Con gestación vigente, `useRecordMovements.birth` guarda el parto completo. Sin gestación, `useAnimalCRUD.createMany` valida el grupo y reserva los identificadores en la misma transacción que las altas. Crear una madre es una operación independiente.
+
 ## Types
 
 `packages/shared/src/types/animals.tsx` — `Animal`, stage types, icons/colors/labels (single source of truth for stage display).

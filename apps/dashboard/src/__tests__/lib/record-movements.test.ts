@@ -494,3 +494,41 @@ it('completar una venta guarda el historial y revertirla lo marca como deshecho'
   expect(mockDocuments.get('animals/a').records[0].undoneAt).toBeTruthy()
   expect(mockDocuments.get('sales/sale').status).toBe('pending')
 })
+
+it('guarda un parto múltiple y revierte madre, empadre y ambas crías como unidad', async () => {
+  animal('h', { birthDate: new Date('2022-01-01T12:00:00'), pregnantAt: date, pregnantBy: 'm' })
+  const movement = api()
+  const breeding = { id: 'r', farmId: 'f', maleId: 'm', femaleBreedingInfo: [{ femaleId: 'h' }] }
+  mockDocuments.set('breedingRecords/r', breeding)
+  const form: BirthRecord = {
+    animalId: 'h',
+    birthDate: '2025-02-01',
+    birthTime: '10:00',
+    totalOffspring: 2,
+    offspring: [
+      { id: '1', animalNumber: 'A1', gender: 'hembra', status: 'vivo', weight: 3.1 },
+      { id: '2', animalNumber: 'A2', gender: 'macho', status: 'vivo', weight: 2.7 },
+    ],
+  }
+  const record = await movement.birth(
+    'twins',
+    form,
+    breeding as Parameters<typeof movement.birth>[2],
+  )
+  expect(mockDocuments.get('breedingRecords/r').femaleBreedingInfo[0].offspring).toEqual([
+    'twins-cria-0',
+    'twins-cria-1',
+  ])
+  expect(mockDocuments.get('animals/twins-cria-1')).toMatchObject({
+    motherId: 'h',
+    fatherId: 'm',
+    weight: 2700,
+  })
+  await movement.undo(record)
+  expect(mockDocuments.get('animals/h').pregnantAt).toEqual(date)
+  expect(mockDocuments.get('breedingRecords/r').femaleBreedingInfo).toEqual(
+    breeding.femaleBreedingInfo,
+  )
+  expect(mockDocuments.has('animals/twins-cria-0')).toBe(false)
+  expect(mockDocuments.has('animals/twins-cria-1')).toBe(false)
+})

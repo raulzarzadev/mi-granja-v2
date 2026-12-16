@@ -6,6 +6,7 @@ import Button from '@/components/buttons/Button'
 import { EmojiIcon, IconLabel } from '@/components/Icon/emoji-icons'
 import { Icon } from '@/components/Icon/icon'
 import { useFormDraft } from '@/hooks/useFormDraft'
+import { normalizeAnimalSearch } from '@/lib/animal-search'
 import { toDate } from '@/lib/dates'
 import { BirthRecord, OffspringInfo } from '@/types'
 import { Animal, animal_icon, isActivePregnancy } from '@/types/animals'
@@ -55,7 +56,7 @@ const createEmptyBirthRecord = (animalId = ''): BirthRecord => {
 /**
  * Sub-modal para agregar/editar una cría
  */
-const OffspringFormModal: React.FC<{
+export const OffspringFormModal: React.FC<{
   isOpen: boolean
   onClose: () => void
   onSave: (data: OffspringInfo) => void
@@ -92,12 +93,17 @@ const OffspringFormModal: React.FC<{
     }
   }, [isOpen, initial])
 
-  const trimmed = data.animalNumber.trim()
-  const isDuplicateInFarm = trimmed !== '' && animals.some((a) => a.animalNumber === trimmed)
+  const trimmed = normalizeAnimalSearch(data.animalNumber)
+  const isDuplicateInFarm =
+    !!trimmed && animals.some((a) => normalizeAnimalSearch(a.animalNumber) === trimmed)
   const isDuplicateInList =
-    trimmed !== '' && existingNumbers.filter((n) => n === trimmed).length > (initial ? 1 : 0)
+    !!trimmed && existingNumbers.some((n) => normalizeAnimalSearch(n) === trimmed)
+  const invalidWeight =
+    data.weight != null &&
+    data.weight !== '' &&
+    (!Number.isFinite(Number(data.weight)) || Number(data.weight) <= 0)
   const hasError = isDuplicateInFarm || isDuplicateInList
-  const canSave = trimmed !== '' && !hasError
+  const canSave = !!trimmed && !hasError && !invalidWeight
 
   return (
     <Modal
@@ -105,6 +111,29 @@ const OffspringFormModal: React.FC<{
       onClose={onClose}
       title={initial ? 'Editar cría' : 'Agregar cría'}
       size="sm"
+      mobileSheet
+      footer={
+        <div className="flex gap-3">
+          <Button variant="outline" color="neutral" onClick={onClose} className="flex-1">
+            Cancelar
+          </Button>
+          <Button
+            color="success"
+            disabled={!canSave}
+            onClick={() => {
+              onSave({
+                ...data,
+                healthIssues: data.status === 'enfermo' ? data.healthIssues : '',
+                animalNumber: data.animalNumber.trim(),
+              })
+              onClose()
+            }}
+            className="flex-1"
+          >
+            {initial ? 'Guardar' : 'Agregar'}
+          </Button>
+        </div>
+      }
     >
       <div className="space-y-4">
         {/* ID único */}
@@ -112,6 +141,8 @@ const OffspringFormModal: React.FC<{
           <label className="block text-xs font-medium text-gray-600 mb-1">ID único *</label>
           <input
             type="text"
+            aria-label="ID de la cría"
+            maxLength={120}
             value={data.animalNumber}
             onChange={(e) => setData((p) => ({ ...p, animalNumber: e.target.value }))}
             placeholder="Ej: OV-001"
@@ -167,14 +198,15 @@ const OffspringFormModal: React.FC<{
               <input
                 type="text"
                 inputMode="decimal"
+                aria-label="Peso en kg"
                 value={data.weight ?? ''}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/[^0-9.]/g, '')
+                  const val = e.target.value.replace(',', '.')
                   setData((p) => ({ ...p, weight: val === '' ? null : val }))
                 }}
                 onBlur={() => {
                   if (data.weight != null && data.weight !== '') {
-                    const num = Number.parseFloat(String(data.weight))
+                    const num = Number(data.weight)
                     if (!Number.isNaN(num)) setData((p) => ({ ...p, weight: num }))
                   }
                 }}
@@ -198,6 +230,11 @@ const OffspringFormModal: React.FC<{
           </div>
         </div>
 
+        {invalidWeight && (
+          <p role="alert" className="text-sm text-red-700">
+            Ingresa un peso válido mayor que cero en kg.
+          </p>
+        )}
         {/* Estado — radio buttons */}
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-2">Estado *</label>
@@ -257,23 +294,6 @@ const OffspringFormModal: React.FC<{
             />
           </div>
         )}
-
-        <div className="flex gap-3">
-          <Button variant="outline" color="neutral" onClick={onClose} className="flex-1">
-            Cancelar
-          </Button>
-          <Button
-            color="success"
-            disabled={!canSave}
-            onClick={() => {
-              onSave(data)
-              onClose()
-            }}
-            className="flex-1"
-          >
-            {initial ? 'Guardar' : 'Agregar'}
-          </Button>
-        </div>
       </div>
     </Modal>
   )
@@ -773,7 +793,9 @@ const ModalBirthForm: React.FC<ModalBirthFormProps> = ({
         }}
         initial={editingOffspring}
         animals={animals}
-        existingNumbers={formData.offspring.map((o) => o.animalNumber.trim())}
+        existingNumbers={formData.offspring
+          .filter((o) => o.id !== editingOffspring?.id)
+          .map((o) => o.animalNumber.trim())}
       />
     </Modal>
   )

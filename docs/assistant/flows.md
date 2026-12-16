@@ -26,7 +26,7 @@ Antes de habilitar cada acción, comprobar que las validaciones actuales estén 
 
 | Acción | Datos específicos | Condiciones para habilitar |
 | --- | --- | --- |
-| Alta en modo Parto / crear madre | Madre, nacimiento de la cría, género, ID y datos del parto; si crea madre, nacimiento estimado y estado revisables | Distinguir alta vinculada de parto confirmado. Definir una operación compuesta o pasos separados claramente visibles. Evitar madres o crías huérfanas si se cancela o falla |
+| Alta en modo Parto / crear madre | Madre activa, fecha y hora comunes, de 1 a 50 crías con ID único, género y estado | Con gestación vigente, guardar un movimiento de parto y actualizar el empadre asociado. Sin gestación, dar de alta todas las crías vinculadas en una transacción. Crear madre es un paso independiente y explícito |
 | Registrar parto | Madre con gestación activa y empadre relacionado si aplica, fecha/hora, crías, sexo, ID, peso y estado | Reutilizar `ModalBirthForm` / `ModalNewRecord`, `useRecordMovements.birth`; crear crías, actualizar madre y empadre, conservar movimiento/reversión |
 | Peso | Animal, fecha, peso y unidad | `ModalNewRecord`, `useRecordMovements.weight`; normalizar a unidad interna sin inventar valores |
 | Leche | Madre con lactancia elegible, fecha, litros, turno y notas | `ModalNewRecord`, `useRecordMovements.milk`; respetar propósito de lactancia y conservar historial |

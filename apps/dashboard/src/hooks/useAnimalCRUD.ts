@@ -36,6 +36,7 @@ import {
 } from '@/lib/animal-search'
 import { computeAnimalStage, isActiveCalf } from '@/lib/animal-utils'
 import {
+  type AnimalRegistrationInput,
   animalNumberReservationKey,
   buildRegisteredAnimal,
   validateAnimalRegistration,
@@ -113,12 +114,11 @@ export const useAnimalCRUD = () => {
 
   const [isLoading, setIsLoading] = useState(false)
 
-  const create = async (
-    animalData: Omit<Animal, 'id' | 'farmerId' | 'createdAt' | 'updatedAt'>,
-  ) => {
+  const createMany = async (inputs: AnimalRegistrationInput[], linkedMother?: Animal) => {
+    if (!inputs.length || inputs.length > 50) throw new Error('Agrega entre 1 y 50 animales.')
     if (!user?.id) {
       dispatch(setError('Usuario no autenticado'))
-      return
+      throw new Error('Usuario no autenticado')
     }
     if (!currentFarm?.id) {
       dispatch(setError('Selecciona o crea una granja antes de crear animales'))
@@ -128,42 +128,80 @@ export const useAnimalCRUD = () => {
     setIsLoading(true)
     try {
       const now = new Date()
-      validateAnimalRegistration(animalData, animals, now)
-      const newAnimal = wrapWithAdminMetadata(
-        buildRegisteredAnimal(animalData, { userId: user.id, farmId: currentFarm.id }, now),
-        'Creación de animal',
-      )
-      const animalRef = doc(collection(db, 'animals'))
-      const reservationRef = doc(
-        db,
-        'animalNumberReservations',
-        animalNumberReservationKey(currentFarm.id, newAnimal.animalNumber),
-      )
-      await runTransaction(db, async (tx) => {
-        const reservation = await tx.get(reservationRef)
-        if (reservation.exists()) {
-          const reservedId = reservation.data().animalId
-          if (typeof reservedId !== 'string' || reservedId.includes('/'))
-            throw new Error('El ID del animal no está disponible.')
-          const reservedAnimal = await tx.get(doc(db, 'animals', reservedId))
-          if (
-            reservedAnimal.exists() &&
-            normalizeAnimalSearch(reservedAnimal.data().animalNumber || '') ===
-              normalizeAnimalSearch(newAnimal.animalNumber)
-          )
-            throw new Error(`Ya existe un animal con el ID “${newAnimal.animalNumber}”.`)
+      const context = { userId: user.id, farmId: currentFarm.id }
+      const numbers = new Set<string>()
+      const knownAnimals =
+        linkedMother && !animals.some((a) => a.id === linkedMother.id)
+          ? [...animals, linkedMother]
+          : animals
+      const entries = inputs.map((input) => {
+        validateAnimalRegistration(input, knownAnimals, now)
+        const number = normalizeAnimalSearch(input.animalNumber)
+        if (numbers.has(number)) throw new Error('Cada cría necesita un ID diferente.')
+        numbers.add(number)
+        const data = wrapWithAdminMetadata(
+          buildRegisteredAnimal(input, context, now),
+          'Creación de animal',
+        )
+        return {
+          data,
+          ref: doc(collection(db, 'animals')),
+          reservation: doc(
+            db,
+            'animalNumberReservations',
+            animalNumberReservationKey(context.farmId, data.animalNumber),
+          ),
         }
-        tx.set(animalRef, newAnimal)
-        tx.set(reservationRef, {
-          farmId: currentFarm.id,
-          animalId: animalRef.id,
-          animalNumber: newAnimal.animalNumber,
-        })
       })
-      trackAnimalCreated({ species: newAnimal.type, breed: newAnimal.breed })
-      return animalRef.id
+      await runTransaction(db, async (tx) => {
+        if (linkedMother) {
+          const snapshot = await tx.get(doc(db, 'animals', linkedMother.id))
+          const current = snapshot.data()
+          if (
+            !current ||
+            current.farmId !== context.farmId ||
+            current.gender !== 'hembra' ||
+            (current.status ?? 'activo') !== 'activo' ||
+            current.pregnantAt ||
+            inputs.some(
+              (input) => input.motherId !== linkedMother.id || input.type !== current.type,
+            )
+          ) {
+            throw new Error(
+              'Revisa la madre antes de continuar. Su registro cambió durante la captura.',
+            )
+          }
+        }
+        await Promise.all(
+          entries.map(async ({ data, reservation }) => {
+            const snapshot = await tx.get(reservation)
+            if (!snapshot.exists()) return
+            const reservedId = snapshot.data().animalId
+            if (typeof reservedId !== 'string' || reservedId.includes('/'))
+              throw new Error('El ID del animal no está disponible.')
+            const reservedAnimal = await tx.get(doc(db, 'animals', reservedId))
+            if (
+              reservedAnimal.exists() &&
+              normalizeAnimalSearch(reservedAnimal.data().animalNumber || '') ===
+                normalizeAnimalSearch(data.animalNumber)
+            ) {
+              throw new Error(`Ya existe un animal con el ID “${data.animalNumber}”.`)
+            }
+          }),
+        )
+        for (const { data, ref, reservation } of entries) {
+          tx.set(ref, data)
+          tx.set(reservation, {
+            farmId: context.farmId,
+            animalId: ref.id,
+            animalNumber: data.animalNumber,
+          })
+        }
+      })
+      for (const { data } of entries) trackAnimalCreated({ species: data.type, breed: data.breed })
+      return entries.map(({ ref }) => ref.id)
     } catch (error) {
-      console.error('Error creating animal:', error, { animalData })
+      console.error('Error al registrar animales', error)
       const errorMessage = error instanceof Error ? error.message : 'Error al crear el animal'
       dispatch(setError(errorMessage))
       throw error
@@ -172,7 +210,8 @@ export const useAnimalCRUD = () => {
     }
   }
 
-  // Actualizar animal existente
+  const create = async (input: AnimalRegistrationInput) => (await createMany([input]))[0]
+
   const update = async (animalId: string, updateData: Partial<Animal>) => {
     if (!user?.id) {
       dispatch(setError('Usuario no autenticado'))
@@ -944,6 +983,7 @@ export const useAnimalCRUD = () => {
     animals,
     isLoading,
     create,
+    createMany,
     update,
     remove,
     assignArea,

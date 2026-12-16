@@ -148,6 +148,8 @@ En `/registro/nuevo`, el orden manual es Tipo y Fecha → Animales → Detalles.
 El resumen de una gestante en Cambio de etapa lee su monta confirmada sin parto/aborto; muestra parto aproximado, padre y monta. Si faltan datos o hay varias montas compatibles, lo indica sin inventar asociaciones.
 
 
+En Registrar nuevo animal → Parto se elige una madre activa y se revisan las crías antes de guardar. Sin gestación vigente, las altas vinculadas acreditan la filiación, pero no confirman una gestación ni cierran un empadre. Con gestación vigente se requiere el comprobante del movimiento de parto. Crear una madre persiste por separado aunque se cancele la captura de crías.
+
 Registrar parto desde Cambio de etapa reutiliza el formulario y movimiento de parto existentes. Abrir o cancelar no persiste nada. La confirmación exitosa requiere el movimiento guardado.
 
 

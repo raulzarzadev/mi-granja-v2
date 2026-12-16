@@ -7,6 +7,10 @@ last_updated: 2026-11-16
 
 # Historial de decisiones
 
+## 2026-12-15 — Partos múltiples en el alta de animales
+
+El formulario manual comparte madre y fecha entre crías. Reutiliza el movimiento de parto con gestación vigente y el servicio de alta para crías vinculadas sin gestación. Crear una madre se confirma por separado. El asistente conserva sus acciones habilitadas.
+
 ## 2026-12-15 — Parentesco en empadres
 
 Se reutilizan las etiquetas de animales en el detalle. El índice abre una consulta de parentesco sin cambiar el cálculo, los registros ni las acciones del asistente.
