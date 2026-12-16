@@ -439,3 +439,7 @@ Granja incorpora Áreas con el mismo editor/servicios de Animales → Áreas y a
 Las propuestas `record_expense`, `purchase_supply`, `move_supply`, `purchase_equipment` y `move_animal_area` tienen revisión editable. Las compras generan el gasto y su entrada o ficha en una transacción. Un consumo requiere existencias suficientes. Una reparación puede vincular un equipo existente por nombre exacto. El traslado requiere animales activos y un destino activo inequívoco.
 
 En `move_supply`, kind=sale requiere producto existente, cantidad, unidad e importe total (amount). El mismo movimiento aparece en Ventas de insumos.
+
+## Animales perdidos en Estadísticas
+
+En Animales → Estadísticas → Etapas, pulsa Perdidos para ver la lista. Todos, Machos y Hembras ajustan el conteo y la lista.

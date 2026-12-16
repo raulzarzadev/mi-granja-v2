@@ -249,3 +249,7 @@ Granja incorpora Áreas con el mismo editor/servicios de Animales → Áreas y a
 Los nombres de productos, equipos y áreas de las propuestas se resuelven contra la granja activa. Moneda, saldo y destino se vuelven a leer al confirmar. Las cantidades y los montos del chat se expresan en unidades visibles.
 
 Las ventas de insumos se conservan en supplyMovements con kind=sale y amountCents. Las estadísticas ganaderas siguen midiendo ventas de animales.
+
+## Animales perdidos en Estadísticas
+
+La tarjeta Perdidos consulta el estado perdido de los animales filtrados de la granja. No es una etapa productiva y no suma al total de activos, edades ni áreas.

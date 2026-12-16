@@ -4,6 +4,7 @@ import {
   type Animal,
   type AnimalStageKey,
   animal_stage_config,
+  animal_status_icons,
 } from '@mi-granja/shared/types/animals'
 import React, { useMemo, useState } from 'react'
 import { PiCirclesFour, PiGenderFemale, PiGenderMale } from 'react-icons/pi'
@@ -43,11 +44,16 @@ const STAGE_ORDER: AnimalStageKey[] = [
 ]
 
 interface NumbersTabProps {
+  inactiveAnimals: Animal[]
   areas: FarmArea[]
   animals?: Animal[]
 }
 
-const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp, areas }) => {
+const NumbersTab: React.FC<NumbersTabProps> = ({
+  animals: animalsProp,
+  areas,
+  inactiveAnimals,
+}) => {
   const { animals: storeAnimals } = useAnimalCRUD()
   const animals = animalsProp ?? storeAnimals
   const [gender, setGender] = useState<GenderFilter>('todos')
@@ -72,6 +78,27 @@ const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp, areas }) 
     }
     return map
   }, [genderFiltered])
+
+  const inactiveByStatus = (status: 'perdido' | 'muerto') =>
+    inactiveAnimals.filter(
+      (animal) => animal.status === status && (gender === 'todos' || animal.gender === gender),
+    )
+
+  const stageCards = [
+    ...STAGE_ORDER.map((key) => ({
+      key,
+      label: animal_stage_config[key].label,
+      icon: animal_stage_config[key].icon,
+      list: stageGroups.get(key) ?? [],
+    })),
+    {
+      key: 'perdido',
+      label: 'Perdidos',
+      icon: animal_status_icons.perdido,
+      list: inactiveByStatus('perdido'),
+    },
+  ]
+  const deadAnimals = inactiveByStatus('muerto')
 
   const ageGroups = useMemo(
     () =>
@@ -127,27 +154,38 @@ const NumbersTab: React.FC<NumbersTabProps> = ({ animals: animalsProp, areas }) 
             </p>
             <p className="text-2xl font-bold text-gray-900">{genderFiltered.length}</p>
           </button>
-          {STAGE_ORDER.map((key) => {
-            const cfg = animal_stage_config[key]
-            const list = stageGroups.get(key) || []
-            return (
-              <button
-                type="button"
-                key={key}
-                onClick={() => setModalData({ title: cfg.label, animals: list })}
-                disabled={list.length === 0}
-                className="bg-white rounded-lg shadow p-4 text-left hover:shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow"
-              >
-                <p className="text-xs text-gray-500 flex items-center gap-1">
-                  <span>
-                    <EmojiIcon emoji={cfg.icon} />
-                  </span>
-                  <span>{cfg.label}</span>
-                </p>
-                <p className="text-2xl font-bold text-gray-900">{list.length}</p>
-              </button>
-            )
-          })}
+          {stageCards.map(({ key, label, icon, list }) => (
+            <button
+              type="button"
+              key={key}
+              onClick={() => setModalData({ title: label, animals: list })}
+              disabled={list.length === 0}
+              className="bg-white rounded-lg shadow p-4 text-left hover:shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow"
+            >
+              <p className="text-xs text-gray-500 flex items-center gap-1">
+                <span>
+                  <EmojiIcon emoji={icon} />
+                </span>
+                <span>{label}</span>
+              </p>
+              <p className="text-2xl font-bold text-gray-900">{list.length}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-lg font-semibold text-gray-900">Bajas</h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <button
+            type="button"
+            disabled={!deadAnimals.length}
+            onClick={() => setModalData({ title: 'Muertos', animals: deadAnimals })}
+            className="cursor-pointer rounded-lg bg-white p-4 text-left shadow hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <p className="text-xs text-gray-500">Muertos</p>
+            <p className="text-2xl font-bold text-gray-900">{deadAnimals.length}</p>
+          </button>
         </div>
       </section>
 

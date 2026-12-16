@@ -97,6 +97,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
 
   const {
     filteredAnimals,
+    inactiveStatsAnimals,
     animals: allAnimals,
     statusAnimals,
     formatStatLabel,
@@ -754,7 +755,11 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       label: '📊 Estadísticas',
       content: (
         <div className="space-y-8">
-          <NumbersTab animals={filteredAnimals} areas={currentFarm?.areas ?? []} />
+          <NumbersTab
+            inactiveAnimals={inactiveStatsAnimals}
+            animals={filteredAnimals}
+            areas={currentFarm?.areas ?? []}
+          />
           <StatisticsTab animals={filteredAnimals} />
         </div>
       ),

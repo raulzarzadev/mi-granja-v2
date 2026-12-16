@@ -147,6 +147,18 @@ export const useAnimalFilters = (externalState?: {
     return result
   })()
 
+  const inactiveStatsAnimals = animalsFiltered(
+    {
+      ...filters,
+      status: filters.status === 'activo' ? undefined : filters.status,
+      includeInactive: true,
+    },
+    animals.filter((animal) => animal.status === 'muerto' || animal.status === 'perdido'),
+  ).filter(
+    (animal) =>
+      !filters.breedingStatus || getAnimalBreedingStatus(animal) === filters.breedingStatus,
+  )
+
   // Función para formatear etiquetas de estado
   const formatStatLabel = (
     key: AnimalStage | AnimalType | AnimalGender | AnimalStatus | AnimalBreedingStatus | 'libre',
@@ -181,6 +193,7 @@ export const useAnimalFilters = (externalState?: {
     filters,
     setFilters,
     filteredAnimals,
+    inactiveStatsAnimals,
     animals,
     statusAnimals,
     formatStatLabel,
