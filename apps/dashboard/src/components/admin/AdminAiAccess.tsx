@@ -4,11 +4,13 @@ import { useAppFeedback } from '@/components/AppFeedbackProvider'
 import { Modal } from '@/components/Modal'
 import { authFetch } from '@/lib/auth-fetch'
 
+import { AiUsageDetails, type AiUsageSummary } from './AdminAiUsageSummary'
+
 interface Access {
   today: string
   enabled: boolean
   until: string | null
-  usage: { queries: number; tokens: number; cost: number; missing: number }
+  usage: AiUsageSummary
 }
 
 export default function AdminAiAccess({
@@ -137,17 +139,7 @@ export default function AdminAiAccess({
               El acceso ilimitado cubre el chat y la lectura de aretes. El proveedor sigue cobrando
               por uso. El usuario conserva su plan y sus créditos.
             </p>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <h3 className="font-semibold">Consumo histórico</h3>
-              <p>
-                {initial.usage.queries.toLocaleString('es-MX')} consultas ·{' '}
-                {initial.usage.tokens.toLocaleString('es-MX')} tokens
-              </p>
-              <p>Costo reportado en USD {initial.usage.cost.toFixed(4)}</p>
-              {initial.usage.missing > 0 && (
-                <p>{initial.usage.missing} consultas sin costo informado.</p>
-              )}
-            </div>
+            <AiUsageDetails usage={initial.usage} />
           </>
         ) : (
           !error && <p>Cargando permiso…</p>

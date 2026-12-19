@@ -331,7 +331,9 @@ export default function InputIconSelect<T extends string>({
                       {option.label}
                     </span>
                     {option.description && (
-                      <span className="block truncate text-xs text-gray-500">
+                      <span
+                        className={`block text-xs text-gray-500 ${option.description.includes('\n') ? 'whitespace-pre-line break-words' : 'truncate'}`}
+                      >
                         {option.description}
                       </span>
                     )}

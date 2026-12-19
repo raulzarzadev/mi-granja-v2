@@ -90,6 +90,7 @@ export async function POST(request: NextRequest) {
       await firestore.doc(`subscriptions/${userId}`).set(
         {
           userId,
+          manualAssignment: true,
           planType,
           status,
           tierId,
@@ -102,6 +103,7 @@ export async function POST(request: NextRequest) {
       const subDoc = await firestore.doc(`subscriptions/${userId}`).get()
       if (subDoc.exists) {
         await firestore.doc(`subscriptions/${userId}`).update({
+          manualAssignment: true,
           planType: 'free',
           status: 'none',
           tierId: 'free',

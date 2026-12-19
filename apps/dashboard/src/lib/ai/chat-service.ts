@@ -37,6 +37,7 @@ function modelContext(bundle: AiKnowledgeBundle, timeZone: string) {
 
 /** One user query may fetch a few scoped pages; none of these paths can execute a write. */
 export async function runOperationalChat(params: {
+  beforeSend?: () => Promise<void>
   farmId: string
   farmName: string
   currency?: string
@@ -112,6 +113,7 @@ export async function runOperationalChat(params: {
   let completeCost = true
   for (let step = 0; step < 4; step++) {
     const result = await callAiProvider({
+      beforeSend: params.beforeSend,
       message: params.message,
       farmName: params.farmName,
       history: params.history,

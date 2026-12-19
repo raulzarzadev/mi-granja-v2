@@ -1,6 +1,12 @@
 /** @jest-environment node */
 import { actualProviderCostUsd, grantPaidAiCredits } from '@/lib/ai/credits'
-import { consumeDailyAiUse, getDailyAiUsage, releaseAiUse, reserveAiUse } from '@/lib/ai/server'
+import {
+  consumeDailyAiUse,
+  getDailyAiUsage,
+  markAiProviderStarted,
+  releaseAiUse,
+  reserveAiUse,
+} from '@/lib/ai/server'
 import { getAdminFirestore } from '@/lib/firebase-admin'
 
 jest.mock('@/lib/firebase-admin', () => ({ getAdminFirestore: jest.fn() }))
@@ -57,7 +63,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers())
 const payment = {
   userId: 'u',
-  tierId: 'pro',
+  tierId: 'pro' as const,
   subscriptionId: 'sub',
   invoiceId: 'inv',
   periodStart: 1793577600,
@@ -67,23 +73,23 @@ const activate = async () => {
   data.set('subscriptions/u', { tierId: 'pro', status: 'active', stripeSubscriptionId: 'sub' })
   await grantPaidAiCredits(payment)
 }
-it('no regala por plan asignado sin factura y reserva solo tres consultas gratis concurrentes', async () => {
+it('una cuenta en prueba usa el presupuesto gratuito con una sola reserva concurrente', async () => {
   data.set('subscriptions/u', { tierId: 'pro', status: 'trialing' })
-  expect((await getDailyAiUsage('u')).mode).toBe('daily')
+  expect((await getDailyAiUsage('u')).mode).toBe('credits')
   const attempts = await Promise.allSettled(Array.from({ length: 5 }, () => reserveAiUse('u')))
-  expect(attempts.filter((value) => value.status === 'fulfilled')).toHaveLength(3)
-  expect(attempts.filter((value) => value.status === 'rejected')).toHaveLength(2)
+  expect(attempts.filter((value) => value.status === 'fulfilled')).toHaveLength(1)
+  expect(attempts.filter((value) => value.status === 'rejected')).toHaveLength(4)
 })
-it('el pago abona una vez por ciclo y descuenta créditos cinco a uno sin duplicar consumos', async () => {
+it('el pago abona una vez por ciclo y descuenta créditos uno a uno sin duplicar consumos', async () => {
   await activate()
-  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(5)
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(1)
   const id = await reserveAiUse('u')
   await expect(reserveAiUse('u')).rejects.toThrow('en curso')
   const usage = await consumeDailyAiUse('u', { cost: 0.2, total_tokens: 100 }, undefined, id)
-  expect(usage.creditBalanceUsd).toBeCloseTo(4)
+  expect(usage.creditBalanceUsd).toBeCloseTo(0.8)
   await consumeDailyAiUse('u', { cost: 0.2, total_tokens: 100 }, undefined, id)
   await grantPaidAiCredits({ ...payment, invoiceId: 'same-cycle-other-invoice' })
-  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBeCloseTo(4)
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBeCloseTo(0.8)
 })
 it('bloquea nuevas consultas al agotar el presupuesto y no vuelve a regalar por un webhook repetido', async () => {
   await activate()
@@ -105,17 +111,17 @@ it('no trata un costo BYOK no informado como gratis', async () => {
   await activate()
   const id = await reserveAiUse('u')
   await consumeDailyAiUse('u', { is_byok: true, cost: 0 }, undefined, id)
-  await expect(reserveAiUse('u')).rejects.toThrow('no están disponibles')
+  await expect(reserveAiUse('u')).rejects.toThrow('pendiente de verificación')
 })
 it('usa la política editable de admin en lugar de fijar importes en código', async () => {
   data.set('settings/aiBilling', {
     policy: { freeDailyQueries: 2, paidTierId: 'pro', monthlyCreditUsd: 10, monthlyInternalUsd: 2 },
   })
   await activate()
-  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(10)
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(2)
   const id = await reserveAiUse('u')
   await consumeDailyAiUse('u', { cost: 0.5 }, undefined, id)
-  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBeCloseTo(7.5)
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBeCloseTo(1.5)
 })
 
 it('renueva con el nuevo ciclo pagado y un webhook antiguo no reinicia el saldo', async () => {
@@ -129,27 +135,27 @@ it('renueva con el nuevo ciclo pagado y un webhook antiguo no reinicia el saldo'
     periodStart: 1796169600,
     periodEnd: 1798848000,
   })
-  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(5)
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(1)
   const second = await reserveAiUse('u')
   await consumeDailyAiUse('u', { cost: 0.1 }, undefined, second)
   await grantPaidAiCredits(payment)
-  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBeCloseTo(4.5)
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBeCloseTo(0.9)
 })
 
 it.each([
-  ['rancho', 20, 4],
-  ['empresarial', 100, 20],
-])('multiplica el regalo de %s sin cambiar la proporción de consumo', async (tierId, creditUsd, internalUsd) => {
+  ['rancho', 4, 4],
+  ['empresarial', 20, 20],
+])('migra el presupuesto real de %s', async (tierId, creditUsd, internalUsd) => {
   data.set('subscriptions/u', { tierId, status: 'active', stripeSubscriptionId: 'sub' })
-  await grantPaidAiCredits({ ...payment, tierId: String(tierId) })
+  await grantPaidAiCredits({ ...payment, tierId: tierId as 'rancho' | 'empresarial' })
   expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(creditUsd)
   expect(data.get('aiCreditWallets/u').internalAllowanceUsd).toBe(internalUsd)
 })
 
-it('informa el próximo reinicio diario a medianoche de Mazatlán', async () => {
+it('informa el próximo reinicio mensual a medianoche de Mazatlán', async () => {
   const usage = await getDailyAiUsage('u')
-  expect(usage.mode).toBe('daily')
-  expect(usage.resetsAt).toBe('2026-11-03T07:00:00.000Z')
+  expect(usage.mode).toBe('credits')
+  expect(usage.resetsAt).toBe('2026-12-01T07:00:00.000Z')
 })
 
 it('informa fin del ciclo acreditado y distingue renovación cancelada', async () => {
@@ -177,20 +183,126 @@ it('conserva créditos, registra el consumo una vez y admite una consulta ilimit
   })
   await releaseAiUse('u', await reserveAiUse('u'))
   data.set(access, { enabled: false, until: null })
-  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(5)
+  expect((await getDailyAiUsage('u')).creditBalanceUsd).toBe(1)
 })
 it('respeta el último día de Mazatlán, revocación y aislamiento entre usuarios', async () => {
   data.set(access, { enabled: true, until: '2026-11-02' })
-  expect((await getDailyAiUsage('v')).mode).toBe('daily')
+  expect((await getDailyAiUsage('v')).mode).toBe('credits')
   for (let i = 0; i < 4; i++)
     await consumeDailyAiUse('u', { cost: 0 }, undefined, await reserveAiUse('u'))
   data.set(access, { enabled: false, until: null })
-  expect((await getDailyAiUsage('u')).remaining).toBe(3)
+  expect((await getDailyAiUsage('u')).remaining).toBe(1)
   data.set(access, { enabled: true, until: '2026-11-02' })
   jest.setSystemTime(new Date('2026-11-03T06:59:59Z'))
   expect((await getDailyAiUsage('u')).mode).toBe('unlimited')
   jest.advanceTimersByTime(1000)
-  expect((await getDailyAiUsage('u')).mode).toBe('daily')
+  expect((await getDailyAiUsage('u')).mode).toBe('credits')
   data.set(access, { enabled: true, until: '2027-02-30' })
-  expect((await getDailyAiUsage('u')).mode).toBe('daily')
+  expect((await getDailyAiUsage('u')).mode).toBe('credits')
+})
+
+const aiMonthlyUsd = { free: 1, inicial: 1, basico: 1, pro: 8, rancho: 12, empresarial: 96 }
+it('descuenta el costo real durante todo el mes y renueva en Mazatlán', async () => {
+  for (let i = 0; i < 4; i++)
+    await consumeDailyAiUse('u', { cost: 0.2 }, undefined, await reserveAiUse('u'))
+  jest.setSystemTime(new Date('2026-12-01T06:59:59Z'))
+  expect((await getDailyAiUsage('u')).remaining).toBeCloseTo(0.2)
+  const id = await reserveAiUse('u')
+  await consumeDailyAiUse('u', { cost: 0.2 }, undefined, id)
+  await expect(reserveAiUse('u')).rejects.toThrow('agotaron')
+  jest.advanceTimersByTime(1000)
+  expect((await getDailyAiUsage('u')).remaining).toBe(1)
+})
+it('respeta el presupuesto de Precios incluso si es cero y conserva el gasto al cambiar de plan', async () => {
+  data.set('settings/billing', { aiMonthlyUsd: { ...aiMonthlyUsd, free: 0 } })
+  await expect(reserveAiUse('u')).rejects.toThrow('no incluye')
+  data.set('subscriptions/u', { status: 'active', tierId: 'basico' })
+  await consumeDailyAiUse('u', { cost: 0.4 }, undefined, await reserveAiUse('u'))
+  data.set('subscriptions/u', { status: 'active', tierId: 'pro' })
+  expect((await getDailyAiUsage('u')).remaining).toBeCloseTo(7.6)
+})
+it('acredita el presupuesto de cada factura una sola vez aunque cambie Precios', async () => {
+  data.set('settings/billing', { aiMonthlyUsd })
+  await activate()
+  data.set('settings/billing', { aiMonthlyUsd: { ...aiMonthlyUsd, pro: 22 } })
+  await grantPaidAiCredits(payment)
+  expect((await getDailyAiUsage('u')).remaining).toBe(8)
+})
+it('bloquea un costo mensual desconocido sin inventar un cargo', async () => {
+  await consumeDailyAiUse('u', {}, undefined, await reserveAiUse('u'))
+  await expect(reserveAiUse('u')).rejects.toThrow('pendiente de verificación')
+})
+
+it.each([
+  false,
+  true,
+])('entrega el último resultado con saldo negativo y bloquea nuevos usos, Stripe=%s', async (paid) => {
+  if (paid) await activate()
+  const id = await reserveAiUse('u')
+  await markAiProviderStarted('u', id)
+  const result = await consumeDailyAiUse('u', { cost: 1.05 }, undefined, id)
+  expect(result).toMatchObject({
+    remaining: -0.05,
+    creditBalanceUsd: -0.05,
+    used: 1.05,
+    allowed: false,
+  })
+  await consumeDailyAiUse('u', { cost: 1.05 }, undefined, id)
+  expect((await getDailyAiUsage('u')).remaining).toBe(-0.05)
+  await expect(reserveAiUse('u')).rejects.toThrow('agotaron')
+  jest.setSystemTime(new Date('2026-12-02T18:00:00Z'))
+  if (paid)
+    await grantPaidAiCredits({ ...payment, periodStart: payment.periodEnd, periodEnd: 1798848000 })
+  expect((await getDailyAiUsage('u')).remaining).toBe(1)
+})
+
+it.each([
+  false,
+  true,
+])('un fallo local previo al envío libera la reserva, Stripe=%s', async (paid) => {
+  if (paid) await activate()
+  await releaseAiUse('u', await reserveAiUse('u'))
+  expect(await getDailyAiUsage('u')).toMatchObject({ allowed: true, remaining: 1 })
+  await expect(reserveAiUse('u')).resolves.toBeTruthy()
+})
+
+it('recupera una reserva sin envío y rechaza un intento tardío de su dueño anterior', async () => {
+  const first = await reserveAiUse('u')
+  jest.advanceTimersByTime(301000)
+  const second = await reserveAiUse('u')
+  await expect(markAiProviderStarted('u', first)).rejects.toThrow('venció')
+  await releaseAiUse('u', first)
+  expect(data.get('aiCreditWallets/u').inFlight).toBe(second)
+})
+
+it('renueva el plazo en cada envío y marca el costo incierto solo en su mes', async () => {
+  const first = await reserveAiUse('u')
+  jest.advanceTimersByTime(250000)
+  await markAiProviderStarted('u', first)
+  jest.advanceTimersByTime(60000)
+  await expect(reserveAiUse('u')).rejects.toThrow('en curso')
+  jest.advanceTimersByTime(250000)
+  await expect(reserveAiUse('u')).rejects.toThrow('pendiente de verificación')
+  expect(await getDailyAiUsage('u')).toMatchObject({ needsReconciliation: true, allowed: false })
+  jest.setSystemTime(new Date('2026-12-02T18:00:00Z'))
+  await expect(reserveAiUse('u')).resolves.toBeTruthy()
+})
+
+it('una llamada interrumpida el mes pasado no impide una consulta en el mes nuevo', async () => {
+  await markAiProviderStarted('u', await reserveAiUse('u'))
+  jest.setSystemTime(new Date('2026-12-02T18:00:00Z'))
+  await expect(reserveAiUse('u')).resolves.toBeTruthy()
+})
+
+it('conserva gasto al pasar de Stripe a manual y volver sin duplicar estadísticas', async () => {
+  data.set('settings/billing', { aiMonthlyUsd })
+  await activate()
+  const original = data.get('subscriptions/u')
+  await consumeDailyAiUse('u', { cost: 0.85 }, undefined, await reserveAiUse('u'))
+  data.set('subscriptions/u', { ...original, manualAssignment: true, tierId: 'rancho' })
+  expect((await getDailyAiUsage('u')).remaining).toBe(11.15)
+  await consumeDailyAiUse('u', { cost: 0.15 }, undefined, await reserveAiUse('u'))
+  data.set('subscriptions/u', original)
+  expect((await getDailyAiUsage('u')).remaining).toBe(7)
+  expect(data.get('aiUsage/u_2026-11-02')).toMatchObject({ count: 2, totalCost: 1 })
 })

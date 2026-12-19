@@ -1,7 +1,6 @@
 import { ANALYTICS_EVENTS } from '@mi-granja/shared'
 import { NextRequest, NextResponse } from 'next/server'
 import type Stripe from 'stripe'
-import { creditMultiplierForTier, getAiBillingPolicy } from '@/lib/ai/billing-policy'
 import { grantPaidAiCredits } from '@/lib/ai/credits'
 import { captureServerEvent } from '@/lib/analytics/posthog-server'
 import { getBillingTiers } from '@/lib/billing-config'
@@ -43,6 +42,7 @@ async function syncSubscription(subscription: Stripe.Subscription, fallbackUserI
         status,
         planType,
         tierId,
+        manualAssignment: false,
         stripeCustomerId: objectId(subscription.customer),
         stripeSubscriptionId: subscription.id,
         stripePriceId: priceId,
@@ -106,13 +106,12 @@ export async function POST(request: NextRequest) {
       ) {
         const subscription = await getStripe().subscriptions.retrieve(subscriptionId)
         const tiers = await getBillingTiers(getAdminFirestore())
-        const policy = await getAiBillingPolicy()
         const line = invoice.lines.data.find((item) => {
           const tier = getTierByStripePriceId(
             objectId(item.pricing?.price_details?.price ?? null),
             tiers,
           )
-          return !!tier && creditMultiplierForTier(tier.id, policy) > 0 && item.amount > 0
+          return !!tier && tier.id !== 'free' && item.amount > 0
         })
         const recurring = subscription.items.data.find(
           (item) => item.price.id === objectId(line?.pricing?.price_details?.price ?? null),

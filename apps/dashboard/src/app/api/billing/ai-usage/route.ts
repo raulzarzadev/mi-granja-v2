@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
         mode: usage.mode ?? 'daily',
         resetsAt: usage.resetsAt ?? null,
         renewalCancelled: usage.renewalCancelled === true,
+        ...(usage.needsReconciliation ? { needsReconciliation: true } : {}),
         limit: usage.limit,
         used: usage.used,
         remaining: usage.remaining,

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { buildAiKnowledge } from '@/lib/ai/knowledge'
 import { AiProviderChainError, callAiProvider } from '@/lib/ai/openrouter'
 import { operationCatalog } from '@/lib/ai/operations'
-import { AI_DAILY_LIMIT } from '@/lib/ai/server'
 import { resolveOperationTimeZone } from '@/lib/ai/time-zone'
 import { isAuthError, isAuthenticatedUserAdmin, verifyBillingAuth } from '@/lib/billing-auth'
 import { getAdminFirestore } from '@/lib/firebase-admin'
@@ -84,7 +83,6 @@ export async function POST(request: NextRequest) {
       model: result.model,
       usage: result.usage ?? null,
       attempts: result.attempts ?? [],
-      clientDailyLimit: AI_DAILY_LIMIT,
     })
   } catch (error) {
     console.error('Error probando proveedor de IA:', error)
@@ -92,7 +90,6 @@ export async function POST(request: NextRequest) {
       {
         error: error instanceof Error ? error.message : 'El proveedor no pudo completar la prueba',
         attempts: error instanceof AiProviderChainError ? error.attempts : [],
-        clientDailyLimit: AI_DAILY_LIMIT,
       },
       { status: 502 },
     )

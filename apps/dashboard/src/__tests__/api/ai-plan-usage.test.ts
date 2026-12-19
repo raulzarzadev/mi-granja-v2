@@ -46,3 +46,21 @@ it('rechaza consultas sin sesión', async () => {
   expect(response.status).toBe(401)
   expect(getDailyAiUsage).not.toHaveBeenCalled()
 })
+
+it.each([
+  { remaining: -0.05, used: 1.05, needsReconciliation: false },
+  { remaining: 0.85, used: 0.15, needsReconciliation: true },
+])('conserva el saldo y la revisión pendiente en la API del plan', async (state) => {
+  jest.mocked(verifyBillingAuth).mockResolvedValue({ uid: 'user', email: 'user@example.com' })
+  jest.mocked(getDailyAiUsage).mockResolvedValue({
+    mode: 'credits',
+    limit: 1,
+    ...state,
+    creditBalanceUsd: state.remaining,
+    allowed: false,
+  })
+  const response = await GET(new NextRequest('http://localhost/api/billing/ai-usage'))
+  const body = await response.json()
+  expect(body.balanceUsd).toBe(state.remaining)
+  expect(!!body.needsReconciliation).toBe(state.needsReconciliation)
+})

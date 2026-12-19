@@ -469,7 +469,7 @@ export default function SimpleAnimalForm({
           </h3>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <span
               data-field="type"
@@ -653,7 +653,9 @@ export default function SimpleAnimalForm({
                 <div className="space-y-4">
                   <div
                     className={
-                      selectedLifecycle === 'reproductor' ? 'grid gap-4 sm:grid-cols-2' : ''
+                      selectedLifecycle === 'reproductor'
+                        ? 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+                        : ''
                     }
                   >
                     <Controller
@@ -685,7 +687,7 @@ export default function SimpleAnimalForm({
                 </div>
               )}
               {selectedLifecycle === 'embarazada' && (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Controller
                     control={form.control}
                     name="pregnantAt"
@@ -722,7 +724,7 @@ export default function SimpleAnimalForm({
               )}
               {selectedLifecycle === 'lechera' && (
                 <div className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Controller
                       control={form.control}
                       name="birthedAt"
@@ -832,7 +834,7 @@ export default function SimpleAnimalForm({
               )}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField
               name="name"
               label="Nombre"
@@ -849,7 +851,7 @@ export default function SimpleAnimalForm({
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <AnimalSelector
               label="Madre"
               animals={existingAnimals}

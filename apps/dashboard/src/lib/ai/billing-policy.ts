@@ -1,33 +1,38 @@
 import { z } from 'zod'
+import { BILLING_CONFIG_DOCUMENT } from '@/lib/billing-config'
 import { getAdminFirestore } from '@/lib/firebase-admin'
+import { PLAN_TIER_IDS, type PlanTierId } from '@/types/billing'
 
-export const AI_BILLING_POLICY_DOCUMENT = 'settings/aiBilling'
-export const aiBillingPolicySchema = z.object({
-  ranchoMultiplier: z.number().min(1).max(20).optional(),
-  empresarialMultiplier: z.number().min(1).max(20).optional(),
-  freeDailyQueries: z.number().int().min(0).max(100),
-  paidTierId: z.enum(['inicial', 'basico', 'pro', 'rancho', 'empresarial']),
-  monthlyCreditUsd: z.number().positive().max(10000),
-  monthlyInternalUsd: z.number().positive().max(10000),
+export type AiBudgets = Record<PlanTierId, number>
+export const aiBudgetsSchema = z
+  .record(z.enum(PLAN_TIER_IDS), z.number().finite().min(0).max(200000))
+  .refine((value): value is AiBudgets => PLAN_TIER_IDS.every((id) => value[id] !== undefined))
+
+// Compatibilidad hasta el primer guardado de Precios. Nunca escalar el gasto al saldo promocional.
+const legacyPolicy = z.object({
+  paidTierId: z.enum(PLAN_TIER_IDS).default('pro'),
+  monthlyInternalUsd: z.number().positive().max(10000).default(1),
+  ranchoMultiplier: z.number().min(1).max(20).default(4),
+  empresarialMultiplier: z.number().min(1).max(20).default(20),
 })
-export type AiBillingPolicy = z.infer<typeof aiBillingPolicySchema>
-export const DEFAULT_AI_BILLING_POLICY: AiBillingPolicy = {
-  ranchoMultiplier: 4,
-  empresarialMultiplier: 20,
-  freeDailyQueries: 3,
-  paidTierId: 'pro',
-  monthlyCreditUsd: 5,
-  monthlyInternalUsd: 1,
-}
-export async function getAiBillingPolicy(): Promise<AiBillingPolicy> {
-  const snapshot = await getAdminFirestore().doc(AI_BILLING_POLICY_DOCUMENT).get()
-  if (!snapshot.exists) return DEFAULT_AI_BILLING_POLICY
-  // Una configuración guardada inválida no debe abrir gasto ilimitado.
-  return { ...DEFAULT_AI_BILLING_POLICY, ...aiBillingPolicySchema.parse(snapshot.data()?.policy) }
-}
 
-export function creditMultiplierForTier(tierId: string, policy: AiBillingPolicy): number {
-  if (tierId === 'rancho') return policy.ranchoMultiplier ?? 4
-  if (tierId === 'empresarial') return policy.empresarialMultiplier ?? 20
-  return tierId === policy.paidTierId ? 1 : 0
+export async function getAiBillingPolicy(): Promise<AiBudgets> {
+  const db = getAdminFirestore()
+  const configured = (await db.doc(BILLING_CONFIG_DOCUMENT).get()).data()?.aiMonthlyUsd
+  if (configured !== undefined) return aiBudgetsSchema.parse(configured)
+  const old = (await db.doc('settings/aiBilling').get()).data()?.policy
+  const policy = legacyPolicy.parse(old ?? {})
+  const budgets = {} as AiBudgets
+  for (const id of PLAN_TIER_IDS) {
+    const factor =
+      id === 'rancho'
+        ? policy.ranchoMultiplier
+        : id === 'empresarial'
+          ? policy.empresarialMultiplier
+          : id === policy.paidTierId
+            ? 1
+            : 0
+    budgets[id] = factor ? Number((policy.monthlyInternalUsd * factor).toFixed(6)) : 1
+  }
+  return budgets
 }

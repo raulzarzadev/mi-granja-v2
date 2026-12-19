@@ -1,16 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { auth } from '@/lib/firebase'
+import { useAiBenefits } from '@/hooks/useAiBenefits'
 import { getVisiblePlanTiers, type PlanTier, type PlanTierId } from '@/types/billing'
 
-interface AiBenefits {
-  freeDailyQueries: number
-  paidTierId: PlanTierId
-  monthlyCreditUsd: number
-  ranchoMultiplier?: number
-  empresarialMultiplier?: number
-}
 interface Props {
   currentTierId: PlanTierId
   requiredTierId?: PlanTierId
@@ -25,36 +17,7 @@ export function PlanTierComparison({
   isLoading = false,
   onSelect,
 }: Props) {
-  const [benefits, setBenefits] = useState<AiBenefits | null>(null)
-  const [error, setError] = useState('')
-  const loadBenefits = async (signal?: AbortSignal) => {
-    setError('')
-    try {
-      const token = await auth.currentUser?.getIdToken()
-      if (!token) throw new Error('Sesión no disponible')
-      const response = await fetch('/api/billing/ai-benefits', {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: 'no-store',
-        signal,
-      })
-      const data = await response.json()
-      if (
-        !response.ok ||
-        typeof data.freeDailyQueries !== 'number' ||
-        typeof data.monthlyCreditUsd !== 'number' ||
-        typeof data.paidTierId !== 'string'
-      )
-        throw new Error('No se pudieron cargar los límites de IA.')
-      if (!signal?.aborted) setBenefits(data)
-    } catch {
-      if (!signal?.aborted) setError('No se pudieron cargar los límites de IA.')
-    }
-  }
-  useEffect(() => {
-    const abort = new AbortController()
-    void loadBenefits(abort.signal)
-    return () => abort.abort()
-  }, [])
+  const { benefits, error, loadBenefits } = useAiBenefits()
   if (!tiers)
     return (
       <div
@@ -69,14 +32,6 @@ export function PlanTierComparison({
   const requiredIndex = tiers.findIndex((tier) => tier.id === requiredTierId)
   const cell = (tier: PlanTier) =>
     `px-4 py-4 text-center text-sm ${tier.id === currentTierId ? 'bg-green-50/70' : 'bg-white'}`
-  const multiplier = (tier: PlanTier) =>
-    tier.id === 'rancho'
-      ? (benefits?.ranchoMultiplier ?? 4)
-      : tier.id === 'empresarial'
-        ? (benefits?.empresarialMultiplier ?? 20)
-        : tier.id === benefits?.paidTierId
-          ? 1
-          : 0
   const labelClass =
     'sticky left-0 z-10 w-32 min-w-32 bg-gray-50 px-3 py-4 text-left text-xs font-semibold text-gray-600 sm:w-44 sm:min-w-44 sm:px-4 sm:text-sm'
   return (
@@ -154,25 +109,11 @@ export function PlanTierComparison({
               {visible.map((tier) => (
                 <td key={tier.id} className={cell(tier)}>
                   {benefits ? (
-                    multiplier(tier) > 0 ? (
-                      <>
-                        <span className="block font-semibold text-green-800">
-                          {tier.id === 'empresarial' ? 'Hasta ' : ''}USD{' '}
-                          {(benefits.monthlyCreditUsd * multiplier(tier)).toLocaleString('es-MX')}{' '}
-                          en créditos / mes
-                        </span>
-                        <span className="mt-1 block text-xs text-gray-500">
-                          {tier.id === 'rancho'
-                            ? `${multiplier(tier)}× la IA de ${tiers.find((item) => item.id === benefits.paidTierId)?.label ?? 'Pro'}. `
-                            : tier.id === 'empresarial'
-                              ? `Hasta ${multiplier(tier)}× según el acuerdo. `
-                              : ''}
-                          Después de cada pago mensual confirmado
-                        </span>
-                      </>
-                    ) : (
-                      <span>{benefits.freeDailyQueries} consultas al día</span>
-                    )
+                    <span className="block font-semibold text-green-800">
+                      {benefits[tier.id] === 0
+                        ? 'Sin IA incluida'
+                        : `USD ${benefits[tier.id].toLocaleString('es-MX', { maximumFractionDigits: 6 })} al mes`}
+                    </span>
                   ) : (
                     <span className="text-gray-500">
                       {error ? 'No disponible' : 'Cargando límites…'}
@@ -187,10 +128,10 @@ export function PlanTierComparison({
               </th>
               {visible.map((tier) => (
                 <td key={tier.id} className={cell(tier)}>
-                  {benefits
-                    ? multiplier(tier) > 0
-                      ? 'Se renueva con el siguiente pago mensual'
-                      : 'Se renueva al día siguiente'
+                  {benefits?.[tier.id]
+                    ? tier.id === 'free'
+                      ? 'Se renueva el primer día del mes'
+                      : 'Se renueva con el siguiente pago mensual'
                     : '—'}
                 </td>
               ))}
@@ -257,7 +198,8 @@ export function PlanTierComparison({
         benefits && (
           <p className="text-xs leading-5 text-gray-500">
             Los créditos de IA se consumen según el uso; no equivalen a un número fijo de consultas.
-            El regalo mensual requiere pago confirmado y no se acumula entre periodos.
+            El saldo no se acumula entre periodos. Las suscripciones de pago se renuevan con el pago
+            confirmado.
           </p>
         )
       )}

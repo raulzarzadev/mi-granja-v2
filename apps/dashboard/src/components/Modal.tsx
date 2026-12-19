@@ -71,7 +71,12 @@ function animateSheet(panel: HTMLElement, closing = false) {
 
 function revealField(body: HTMLElement | null) {
   const field = document.activeElement
-  if (!body || !field || !body.contains(field)) return
+  if (
+    !body ||
+    !field?.matches('input, textarea, [contenteditable="true"]') ||
+    !body.contains(field)
+  )
+    return
   const bounds = body.getBoundingClientRect()
   const rect = field.getBoundingClientRect()
   if (rect.bottom > bounds.bottom - 16) body.scrollTop += rect.bottom - bounds.bottom + 16

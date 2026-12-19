@@ -7,6 +7,22 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-19 — Saldo negativo y recuperación de reservas
+
+Se entrega la consulta que agota o supera el presupuesto y se bloquea la siguiente hasta recuperar saldo positivo. Se distingue un fallo anterior al envío de un costo pendiente. Cada envío renueva la reserva durante cinco minutos. El acumulado calendario incluye el uso de Stripe al pasar a un plan manual.
+
+## 2026-12-19 — Presupuesto de IA en Precios
+
+Cada plan tiene un importe mensual en USD. El saldo visible y el costo reportado se descuentan uno a uno. Se sustituyen las cuotas diarias por USD 1 por mes y se migran los límites reales anteriores sin aumentar el gasto autorizado de los planes con créditos. Se retira el editor anterior de Asistente IA.
+
+## 2026-12-19 — Consumo de IA en Gestionar plan
+
+La ficha de usuarios de `/admin` y la lista de usuarios comparten `AdminUserPlanModal`. El administrador consulta los totales históricos de cada usuario con el GET de acceso a IA existente. Puede reintentar la lectura sin perder la selección del plan.
+
+## 2026-12-19 — Fechas en pantallas estrechas
+
+El calendario se adapta al espacio del formulario y muestra cada década en dos filas. Se conservan los valores, las validaciones y los formatos de fecha del asistente.
+
 ## 2026-12-19 — Modales compartidos
 
 El editor de propuestas y el alta de animales usan la misma hoja inferior en móvil y el diálogo centrado en escritorio. El cambio de presentación conserva los campos, las validaciones y las acciones habilitadas.
@@ -266,9 +282,8 @@ Al aumentar el máximo de un plan, el formulario eleva los máximos siguientes q
 
 Planes archivados: no avanzan el contador de rangos activos en el formulario ni en la carga/validación del servidor. Sus límites históricos se conservan, los rangos activos se recalculan al reactivar y el mínimo archivado se persiste en configuración.
 
-La página /plan utiliza una tabla comparativa de planes activos con precio, rango de animales y límites de IA cargados desde la política de Admin. La API autenticada /api/billing/ai-benefits expone solo consultas diarias, tier y créditos visibles; excluye presupuesto/proporción internos. El regalo se presenta como posterior al pago y no acumulable. Se conservan los flujos de selección y Stripe existentes.
+La comparativa de /plan y Gestionar plan muestran el presupuesto mensual de cada opción. La API autenticada `/api/billing/ai-benefits` devuelve `aiMonthlyUsd` por identificador de plan.
 
-Multiplicadores de IA: Pro es la base; Rancho recibe 4× y Empresarial hasta 20×, configurables en Admin → IA. Con la base USD 5 visible/USD 1 interno, son USD 20/USD 4 para Rancho y hasta USD 100/USD 20 para Empresarial. La política limita los multiplicadores a 20. Los regalos se multiplican al acreditar el siguiente ciclo pagado y los saldos anteriores conservan sus condiciones; Empresarial requiere la facturación mensual de Stripe correspondiente al acuerdo. La comparativa muestra los importes visibles y «hasta» para Empresarial.
 
 Decisión de alcance: mantener los créditos incluidos por plan. La compra de créditos adicionales se implementará después; no hay recargas ni cobro por excedentes habilitados en esta entrega.
 

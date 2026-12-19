@@ -8,12 +8,11 @@ import { getAdminFirestore } from '@/lib/firebase-admin'
 import { DEFAULT_PERMISSIONS } from '@/types/collaborators'
 import { FarmPermission } from '@/types/farm'
 import { accessPath, hasUnlimitedAccess } from './access'
-import { getAiBillingPolicy } from './billing-policy'
-import { AI_MONTHLY_INTERNAL_USD, actualProviderCostUsd } from './credits'
+import { type AiBudgets, getAiBillingPolicy } from './billing-policy'
+import { actualProviderCostUsd } from './credits'
+import { formatAiBalance } from './format-balance'
 import type { AiProvider } from './model-config'
 import { AiUsageResult } from './types'
-
-export const AI_DAILY_LIMIT = 3
 
 export async function requireAiAuth(
   request: NextRequest,
@@ -64,14 +63,57 @@ function creditEligible(subscription: any, wallet: any) {
     Number(wallet.periodStart) * 1000 <= Date.now()
   )
 }
+// Un intento de lectura de aretes puede tardar dos minutos. Cada envío renueva el plazo.
+const reservationLifetime = 5 * 60_000
+
+type Row = FirebaseFirestore.DocumentData
+
+function calendarUsage(wallet: Row | undefined, month: string) {
+  if (wallet?.calendar?.month === month) return wallet.calendar
+  // Una cartera anterior a la migración no tiene acumulado calendario.
+  if (
+    !wallet?.calendar &&
+    wallet?.periodStart &&
+    dateKey(new Date(wallet.periodStart * 1000)).startsWith(month)
+  ) {
+    return {
+      month,
+      spentUsd: Number(wallet.internalSpentUsd ?? 0),
+      needsReconciliation: !!wallet.needsReconciliation,
+    }
+  }
+  return { month, spentUsd: 0, needsReconciliation: false }
+}
+
+// Una operación cuenta una sola vez en las estadísticas. Los dos acumulados
+// permiten cambiar entre el plan manual y Stripe sin devolver el gasto del mes.
+function walletAfterUse(wallet: Row, reservation: Row, cost: number | undefined) {
+  const calendar = calendarUsage(wallet, reservation.day.slice(0, 7))
+  const update: Row = {
+    inFlight: null,
+    calendar: {
+      month: calendar.month,
+      spentUsd: Number(calendar.spentUsd) + (cost ?? 0),
+      needsReconciliation: !!calendar.needsReconciliation || cost === undefined,
+    },
+  }
+  if (reservation.periodStart != null && reservation.periodStart === wallet.periodStart) {
+    update.internalSpentUsd = Number(wallet.internalSpentUsd ?? 0) + (cost ?? 0)
+    update.needsReconciliation = !!wallet.needsReconciliation || cost === undefined
+  }
+  return update
+}
+
 function usageView(
-  daily: any,
-  subscription: any,
-  wallet: any,
-  dailyLimit = AI_DAILY_LIMIT,
+  daily: FirebaseFirestore.DocumentData | undefined,
+  subscription: FirebaseFirestore.DocumentData | undefined,
+  wallet: FirebaseFirestore.DocumentData | undefined,
+  budgets: AiBudgets,
   access?: FirebaseFirestore.DocumentData,
+  day = dateKey(),
 ): AiUsageResult {
-  if (hasUnlimitedAccess(access, dateKey()))
+  const totalTokens = Number(daily?.totalTokens) || 0
+  if (hasUnlimitedAccess(access, day))
     return {
       mode: 'unlimited',
       isUnlimited: true,
@@ -79,45 +121,53 @@ function usageView(
       used: Number(daily?.count) || 0,
       limit: 0,
       remaining: 0,
-      totalTokens: Number(daily?.totalTokens) || 0,
+      totalTokens,
     }
-  const used = Math.max(0, (Number(daily?.count) || 0) - (Number(daily?.unlimitedCount) || 0))
-  if (creditEligible(subscription, wallet)) {
-    const balance =
-      (Math.max(
-        0,
-        (Number(wallet.internalAllowanceUsd) || AI_MONTHLY_INTERNAL_USD) -
-          (Number(wallet.internalSpentUsd) || 0),
-      ) *
-        (Number(wallet.creditAllowanceUsd) || 5)) /
-      (Number(wallet.internalAllowanceUsd) || 1)
-    return {
-      mode: 'credits',
-      limit: Number(wallet.creditAllowanceUsd) || 5,
-      used: (Number(wallet.creditAllowanceUsd) || 5) - balance,
-      remaining: wallet.needsReconciliation ? 0 : balance,
-      creditBalanceUsd: balance,
-      allowed: balance > 0 && !wallet.needsReconciliation,
-      totalTokens: Number(daily?.totalTokens) || 0,
-    }
-  }
+
+  const paid = creditEligible(subscription, wallet)
+  const tierId =
+    subscription?.status === 'active' && Object.hasOwn(budgets, subscription.tierId)
+      ? (subscription.tierId as keyof AiBudgets)
+      : 'free'
+  const month = day.slice(0, 7)
+  const calendar = calendarUsage(wallet, month)
+  const nextMonth = new Date(`${month}-01T07:00:00.000Z`)
+  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
+  // Las suscripciones de Stripe esperan el pago. Los planes manuales comparten el gasto del mes.
+  const limit = paid
+    ? Number(wallet?.internalAllowanceUsd)
+    : subscription?.stripeSubscriptionId && !subscription.manualAssignment
+      ? Math.min(budgets.free, budgets[tierId])
+      : budgets[tierId]
+  const used = Number((paid ? wallet?.internalSpentUsd : calendar?.spentUsd) ?? 0)
+  const blocked = paid ? wallet?.needsReconciliation : calendar?.needsReconciliation
+  const remaining = Number((limit - used).toFixed(12))
   return {
-    mode: 'daily',
-    limit: dailyLimit,
+    mode: 'credits',
+    limit,
     used,
-    remaining: Math.max(0, dailyLimit - used),
-    allowed: used < dailyLimit,
-    totalTokens: Number(daily?.totalTokens) || 0,
-    totalCost: Number(daily?.totalCost) || 0,
+    remaining,
+    creditBalanceUsd: remaining,
+    allowed: remaining > 0 && !blocked,
+    needsReconciliation: !!blocked,
+    totalTokens,
+    resetsAt: paid
+      ? new Date(Number(wallet?.periodEnd) * 1000).toISOString()
+      : nextMonth.toISOString(),
+    renewalCancelled: !!paid && subscription?.cancelAtPeriodEnd === true,
   }
-}
-export function aiQuotaMessage(usage?: AiUsageResult) {
-  return usage?.mode === 'credits'
-    ? 'Tus créditos de IA no están disponibles o se agotaron. Se renuevan con el próximo pago mensual del plan con créditos.'
-    : `Ya usaste tus ${usage?.limit ?? AI_DAILY_LIMIT} consultas de IA hoy.`
 }
 
-/** Reserva antes de llamar al proveedor: cuota gratis atómica y una consulta pagada a la vez. */
+export function aiQuotaMessage(usage?: AiUsageResult) {
+  if (usage?.needsReconciliation)
+    return 'El costo de tu última consulta está pendiente de verificación. El uso de IA está en pausa.'
+  if (usage && usage.remaining < 0)
+    return `Tus créditos de IA se agotaron. Saldo: ${formatAiBalance(usage.remaining)}. Podrás consultar cuando vuelva a ser positivo.`
+  if (usage?.limit === 0) return 'Tu plan no incluye presupuesto de IA.'
+  return 'Tus créditos de IA no están disponibles o se agotaron. Revisa tu saldo mensual en Mi plan.'
+}
+
+/** El chat y la lectura de aretes comparten una reserva por usuario. */
 export async function reserveAiUse(userId: string): Promise<string> {
   const policy = await getAiBillingPolicy()
   const db = getAdminFirestore(),
@@ -125,55 +175,82 @@ export async function reserveAiUse(userId: string): Promise<string> {
   const day = dateKey(),
     dailyRef = db.doc(`aiUsage/${userId}_${day}`),
     walletRef = db.doc(`aiCreditWallets/${userId}`)
-  await db.runTransaction(async (tx) => {
-    const [daily, sub, wallet, access] = await Promise.all([
-      tx.get(dailyRef),
-      tx.get(db.doc(`subscriptions/${userId}`)),
-      tx.get(walletRef),
-      tx.get(db.doc(accessPath(userId))),
-    ])
-    const usage = usageView(
-      daily.data(),
-      sub.data(),
-      wallet.data(),
-      policy.freeDailyQueries,
-      access.data(),
-    )
-    if (!usage.allowed) throw new AiQuotaError(aiQuotaMessage(usage), usage)
-    if (usage.isUnlimited) {
-      if (Number(access.data()?.lockUntil) > Date.now())
-        throw new AiQuotaError('Hay una consulta de IA en curso. Espera a que termine.', usage)
-      tx.update(db.doc(accessPath(userId)), { inFlight: id, lockUntil: Date.now() + 300000 })
+  const attempt = () =>
+    db.runTransaction(async (tx) => {
+      const [daily, sub, wallet, access] = await Promise.all([
+        tx.get(dailyRef),
+        tx.get(db.doc(`subscriptions/${userId}`)),
+        tx.get(walletRef),
+        tx.get(db.doc(accessPath(userId))),
+      ])
+      const usage = usageView(daily.data(), sub.data(), wallet.data(), policy, access.data(), day)
+      if (!usage.allowed) throw new AiQuotaError(aiQuotaMessage(usage), usage)
+      if (usage.isUnlimited) {
+        if (Number(access.data()?.lockUntil) > Date.now())
+          throw new AiQuotaError('Hay una consulta de IA en curso. Espera a que termine.', usage)
+        tx.update(db.doc(accessPath(userId)), {
+          inFlight: id,
+          lockUntil: Date.now() + reservationLifetime,
+        })
+        tx.set(db.doc(`aiUsageReservations/${id}`), {
+          userId,
+          day,
+          mode: 'unlimited',
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        })
+        return
+      }
+      const paid = creditEligible(sub.data(), wallet.data())
+      const previous = wallet.data()?.inFlight
+      if (previous) return String(previous)
       tx.set(db.doc(`aiUsageReservations/${id}`), {
         userId,
         day,
-        mode: 'unlimited',
+        mode: paid ? 'credits' : 'calendar',
+        periodStart:
+          paid ||
+          (sub.data()?.manualAssignment &&
+            Number(wallet.data()?.periodStart) * 1000 <= Date.now() &&
+            Number(wallet.data()?.periodEnd) * 1000 > Date.now())
+            ? (wallet.data()?.periodStart ?? null)
+            : null,
+        providerStarted: false,
+        expiresAt: Date.now() + reservationLifetime,
         status: 'pending',
         createdAt: new Date().toISOString(),
       })
-      return
-    }
-    const paid = usage.mode === 'credits'
-    if (paid && wallet.data()?.inFlight)
-      throw new AiQuotaError('Hay una consulta de IA en curso. Espera a que termine.', usage)
-    if (!paid && usage.used + (Number(daily.data()?.reserved) || 0) >= policy.freeDailyQueries)
-      throw new AiQuotaError(aiQuotaMessage(usage), usage)
-    tx.set(db.doc(`aiUsageReservations/${id}`), {
-      userId,
-      day,
-      mode: paid ? 'credits' : 'daily',
-      periodStart: paid ? wallet.data()?.periodStart : null,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
+      tx.set(walletRef, { inFlight: id }, { merge: true })
     })
-    if (paid) tx.update(walletRef, { inFlight: id })
-    else
-      tx.set(dailyRef, { userId, dateKey: day, reserved: FieldValue.increment(1) }, { merge: true })
-  })
+  const previous = await attempt()
+  if (previous) {
+    await releaseAiUse(userId, previous, true)
+    if (await attempt())
+      throw new AiQuotaError('Hay una consulta de IA en curso. Espera a que termine.')
+  }
   return id
 }
 
-export async function releaseAiUse(userId: string, id: string) {
+// El envío solo se permite si la transacción aún posee la reserva.
+export async function markAiProviderStarted(userId: string, id: string) {
+  const db = getAdminFirestore()
+  const ref = db.doc(`aiUsageReservations/${id}`)
+  await db.runTransaction(async (tx) => {
+    const r = (await tx.get(ref)).data()
+    if (!r || r.userId !== userId || r.status !== 'pending' || r.expiresAt <= Date.now())
+      throw new AiQuotaError('La reserva de IA venció. Inténtalo de nuevo.')
+    const unlimited = r.mode === 'unlimited'
+    const lock = db.doc(unlimited ? accessPath(userId) : `aiCreditWallets/${userId}`)
+    const owner = (await tx.get(lock)).data()
+    if (owner?.inFlight !== id)
+      throw new AiQuotaError('La reserva de IA venció. Inténtalo de nuevo.')
+    const expiresAt = Date.now() + reservationLifetime
+    tx.update(ref, { providerStarted: true, expiresAt })
+    if (unlimited) tx.update(lock, { lockUntil: expiresAt })
+  })
+}
+
+export async function releaseAiUse(userId: string, id: string, onlyExpired = false) {
   const db = getAdminFirestore(),
     ref = db.doc(`aiUsageReservations/${id}`),
     wallet = db.doc(`aiCreditWallets/${userId}`)
@@ -185,7 +262,12 @@ export async function releaseAiUse(userId: string, id: string) {
     ])
     const data = snap.data()
     if (!data || data.userId !== userId || data.status !== 'pending') return
-    tx.update(ref, { status: 'failed' })
+    const expiresAt = data.expiresAt ?? Date.parse(data.createdAt) + reservationLifetime
+    if (onlyExpired && expiresAt > Date.now())
+      throw new AiQuotaError('Hay una consulta de IA en curso. Espera a que termine.')
+    // Las reservas antiguas sin marca pueden haber generado un cargo.
+    const uncertain = data.providerStarted !== false
+    tx.update(ref, { status: 'failed', needsReconciliation: uncertain, expired: onlyExpired })
     if (data.mode === 'unlimited' && access.data()?.inFlight === id)
       tx.update(db.doc(accessPath(userId)), { inFlight: null, lockUntil: null })
     else if (data.mode === 'daily')
@@ -194,8 +276,12 @@ export async function releaseAiUse(userId: string, id: string) {
         { reserved: FieldValue.increment(-1) },
         { merge: true },
       )
-    else if (walletSnap.data()?.inFlight === id)
-      tx.update(wallet, { inFlight: null, needsReconciliation: true })
+    else if (walletSnap.data()?.inFlight === id) {
+      tx.update(
+        wallet,
+        uncertain ? walletAfterUse(walletSnap.data()!, data, undefined) : { inFlight: null },
+      )
+    }
   })
 }
 
@@ -225,7 +311,7 @@ export async function consumeDailyAiUse(
       snap = await tx.get(ref),
       daily = snap.data() ?? {}
     if (r.status === 'completed')
-      return usageView(daily, sub.data(), wallet.data(), policy.freeDailyQueries, access.data())
+      return usageView(daily, sub.data(), wallet.data(), policy, access.data())
     if (r.status !== 'pending') throw new Error('La reserva no está pendiente.')
     const next = {
       ...daily,
@@ -262,21 +348,12 @@ export async function consumeDailyAiUse(
     if (r.mode === 'unlimited' && access.data()?.inFlight === reservationId)
       tx.update(db.doc(accessPath(userId)), { inFlight: null, lockUntil: null })
     let nextWallet = wallet.data()
-    if (r.mode === 'credits' && nextWallet?.inFlight === reservationId) {
-      // Si cambió de ciclo, el gasto sigue en el ciclo al que se autorizó.
-      const sameCycle = r.periodStart === nextWallet.periodStart
-      const spent = (Number(nextWallet.internalSpentUsd) || 0) + (sameCycle ? (actualCost ?? 0) : 0)
-      nextWallet = {
-        ...nextWallet,
-        inFlight: null,
-        internalSpentUsd: spent,
-        needsReconciliation: actualCost === undefined,
-      }
-      tx.update(walletRef, {
-        inFlight: null,
-        internalSpentUsd: spent,
-        needsReconciliation: actualCost === undefined,
-      })
+    if (r.mode === 'calendar' || r.mode === 'credits') {
+      if (!nextWallet || nextWallet.inFlight !== reservationId)
+        throw new Error('Reserva de IA sin titular.')
+      const update = walletAfterUse(nextWallet, r, actualCost)
+      nextWallet = { ...nextWallet, ...update }
+      tx.update(walletRef, update)
     }
     tx.update(reservationRef, {
       status: 'completed',
@@ -284,10 +361,7 @@ export async function consumeDailyAiUse(
       totalTokens: tokens,
       completedAt: new Date().toISOString(),
     })
-    return {
-      ...usageView(next, sub.data(), nextWallet, policy.freeDailyQueries, access.data()),
-      allowed: true,
-    }
+    return usageView(next, sub.data(), nextWallet, policy, access.data())
   })
 }
 
@@ -300,25 +374,7 @@ export async function getDailyAiUsage(userId: string): Promise<AiUsageResult> {
     db.doc(`aiCreditWallets/${userId}`).get(),
     db.doc(accessPath(userId)).get(),
   ])
-  const usage = usageView(
-    daily.data(),
-    sub.data(),
-    wallet.data(),
-    policy.freeDailyQueries,
-    access.data(),
-  )
-  if (usage.isUnlimited) return usage
-  if (usage.mode === 'credits') {
-    return {
-      ...usage,
-      resetsAt: new Date(Number(wallet.data()?.periodEnd) * 1000).toISOString(),
-      renewalCancelled: sub.data()?.cancelAtPeriodEnd === true,
-    }
-  }
-  // La cuota usa America/Mazatlan (UTC−7, sin horario de verano).
-  const nextReset = new Date(`${dateKey()}T07:00:00.000Z`)
-  nextReset.setUTCDate(nextReset.getUTCDate() + 1)
-  return { ...usage, resetsAt: nextReset.toISOString() }
+  return usageView(daily.data(), sub.data(), wallet.data(), policy, access.data())
 }
 
 export async function resolveFarmPermissions({

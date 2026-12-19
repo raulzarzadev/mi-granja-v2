@@ -18,6 +18,7 @@ import {
   buildAnimalMentionIndex,
   exactAnimalMention,
 } from '@/lib/ai/animal-mentions'
+import { formatAiBalance } from '@/lib/ai/format-balance'
 import { browserTimeZone, recoverConversationProposals } from '@/lib/ai/proposal-client'
 import { uniqueProposalGroup } from '@/lib/ai/proposal-group'
 import type { AiProposalView } from '@/lib/ai/proposal-types'
@@ -28,6 +29,7 @@ interface AiUsageView {
   limit?: number
   mode?: 'daily' | 'credits' | 'unlimited'
   creditBalanceUsd?: number
+  needsReconciliation?: boolean
   used: number
   remaining: number
   totalTokens?: number
@@ -462,7 +464,9 @@ function ScopedAiAssistant({
               {usage.isUnlimited
                 ? 'Ilimitada'
                 : usage.mode === 'credits'
-                  ? `$${(usage.creditBalanceUsd ?? 0).toFixed(2)} IA`
+                  ? usage.needsReconciliation
+                    ? 'Saldo en revisión'
+                    : `${formatAiBalance(usage.creditBalanceUsd ?? usage.remaining)} IA`
                   : `${usage.remaining}/${usage.limit ?? 3}`}
             </span>
           )}
@@ -682,7 +686,10 @@ function ScopedAiAssistant({
             </>
           )}
           {/* Única vista de consumo en el chat: barra, «Ver detalles» y aviso de agotado. */}
-          <AiPlanUsage compact refreshKey={`${usage?.used ?? ''}-${usage?.remaining ?? ''}`} />
+          <AiPlanUsage
+            compact
+            refreshKey={`${usage?.used ?? ''}-${usage?.remaining ?? ''}-${usage?.needsReconciliation ?? ''}`}
+          />
           <form
             className="flex shrink-0 items-center gap-2 rounded-2xl bg-white p-1.5 ring-1 ring-slate-300 focus-within:ring-2 focus-within:ring-green-700"
             onSubmit={(event) => {

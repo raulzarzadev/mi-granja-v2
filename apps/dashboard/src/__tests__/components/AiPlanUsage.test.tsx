@@ -58,7 +58,7 @@ describe('AiPlanUsage compacto (panel del asistente)', () => {
     expect(screen.getByText('(hora de Mazatlán)')).toBeInTheDocument()
     expect(details.querySelector('time')).toHaveAttribute('datetime', credits.resetsAt)
     expect(screen.getByText(/no son un cargo extra ni dinero que debas/)).toBeInTheDocument()
-    expect(screen.getByText(/Con tu siguiente pago mensual/)).toBeInTheDocument()
+    expect(screen.getByText(/El saldo de IA se renueva cada mes/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver mi plan' })).toHaveAttribute('href', '/plan')
   })
 
@@ -69,7 +69,7 @@ describe('AiPlanUsage compacto (panel del asistente)', () => {
     expect(screen.getByText(/Fin del ciclo/)).toBeInTheDocument()
     expect(screen.getByText(/después no se agregan créditos nuevos/)).toBeInTheDocument()
     expect(screen.queryByText(/Próxima renovación/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/siguiente pago mensual/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/El saldo de IA se renueva cada mes/)).not.toBeInTheDocument()
   })
 
   it('plan gratis: consultas del día, reinicio con zona y aviso único al agotarse', async () => {
@@ -150,4 +150,24 @@ it('muestra IA ilimitada en el plan y el chat sin indicar cuota agotada', async 
   )
   await waitFor(() => expect(screen.getAllByText('IA ilimitada')).toHaveLength(2))
   expect(screen.queryByText('Límite diario')).toBeNull()
+})
+
+it.each([
+  true,
+  false,
+])('muestra el saldo negativo sin dibujar una barra negativa, compacto=%s', async (compact) => {
+  jest
+    .mocked(fetch)
+    .mockResolvedValue(ok({ ...credits, used: 5.05, remaining: -0.05, balanceUsd: -0.05 }))
+  render(<AiPlanUsage compact={compact} />)
+  expect(await screen.findByText(/La última consulta superó/)).toBeVisible()
+  expect(screen.getAllByText('−USD 0.05').some((node) => node.closest('dd') === null)).toBe(true)
+  expect(document.querySelector('[style*="width: 0%"]')).toBeInTheDocument()
+})
+
+it('distingue un cargo pendiente de un saldo agotado', async () => {
+  jest.mocked(fetch).mockResolvedValue(ok({ ...credits, needsReconciliation: true }))
+  render(<AiPlanUsage compact />)
+  expect(await screen.findByText(/pendiente de verificación/)).toBeVisible()
+  expect(screen.queryByText(/Usaste los créditos/)).toBeNull()
 })

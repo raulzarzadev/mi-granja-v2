@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import type { RootState } from '@/features/store'
+import { formatAiBalance as dollars } from '@/lib/ai/format-balance'
 import { authFetch } from '@/lib/auth-fetch'
 
 /** Respuesta pública de `/api/billing/ai-usage`. Solo valores visibles del plan. */
@@ -14,12 +15,12 @@ interface Usage {
   used: number
   remaining: number
   balanceUsd?: number
+  needsReconciliation?: boolean
 }
 
 const TIME_ZONE = 'America/Mazatlan'
 const TIME_ZONE_LABEL = 'hora de Mazatlán'
 
-const dollars = (value: number) => `USD ${value.toFixed(2)}`
 const queries = (value: number) => `${value} ${value === 1 ? 'consulta' : 'consultas'}`
 
 function formatDate(iso: string, style: 'medium' | 'long') {
@@ -35,10 +36,10 @@ function formatDate(iso: string, style: 'medium' | 'long') {
 /** Valores ya derivados para pintar: una sola fuente para barra, cifras y textos. */
 function describe(usage: Usage) {
   const credits = usage.mode === 'credits'
-  const available = Math.max(0, credits ? (usage.balanceUsd ?? usage.remaining) : usage.remaining)
+  const available = credits ? (usage.balanceUsd ?? usage.remaining) : Math.max(0, usage.remaining)
   const limit = Math.max(0, usage.limit)
   const used = Math.max(0, usage.used)
-  const fraction = limit > 0 ? Math.min(1, available / limit) : 0
+  const fraction = limit > 0 ? Math.max(0, Math.min(1, available / limit)) : 0
   const format = credits ? dollars : queries
   return {
     credits,
@@ -47,6 +48,8 @@ function describe(usage: Usage) {
     exhausted: available <= 0,
     low: available > 0 && fraction <= 0.2,
     label: credits ? 'Créditos IA' : 'Consultas IA hoy',
+    pending: usage.needsReconciliation,
+    suffix: usage.needsReconciliation ? 'en revisión' : available < 0 ? 'de saldo' : 'disponibles',
     included: format(limit),
     usedText: format(used),
     availableText: format(available),
@@ -145,7 +148,11 @@ function UsageBreakdown({
         {[
           [d.credits ? 'Créditos del mes' : 'Límite diario', d.included, 'text-slate-900'],
           ['Has usado', d.usedText, 'text-slate-900'],
-          ['Te quedan', d.availableText, d.exhausted ? 'text-amber-700' : 'text-green-700'],
+          [
+            d.pending || d.available < 0 ? 'Saldo' : 'Te quedan',
+            d.availableText,
+            d.exhausted ? 'text-amber-700' : 'text-green-700',
+          ],
         ].map(([term, value, tone]) => (
           <div key={term} className="min-w-0 px-2 py-2">
             <dt className="text-xs text-slate-500">{term}</dt>
@@ -174,7 +181,7 @@ function UsageBreakdown({
             <li>
               {cancelled
                 ? 'Cancelaste la renovación: puedes usar el saldo hasta el fin del ciclo y después no se agregan créditos nuevos.'
-                : 'Con tu siguiente pago mensual se repone el crédito incluido en tu plan. El saldo que sobre no se suma al siguiente mes.'}
+                : 'El saldo de IA se renueva cada mes. El saldo que sobre no se suma al siguiente mes.'}
             </li>
           </>
         ) : (
@@ -186,6 +193,23 @@ function UsageBreakdown({
       </ul>
     </div>
   )
+}
+
+function BalanceNotice({ d }: { d: Described }) {
+  if (d.pending)
+    return (
+      <p role="status" className="text-sm text-amber-800">
+        El costo de tu última consulta está pendiente de verificación. El uso de IA está en pausa.
+      </p>
+    )
+  if (d.available < 0)
+    return (
+      <p role="status" className="text-sm text-amber-800">
+        La última consulta superó el saldo. Podrás volver a usar la IA cuando tengas saldo positivo.
+        El excedente no se cobra ni se descuenta del próximo periodo.
+      </p>
+    )
+  return null
 }
 
 function ExhaustedNotice({ d }: { d: Described }) {
@@ -242,7 +266,8 @@ function CompactUsage({ refreshKey }: { refreshKey?: string }) {
               >
                 {d.shortAvailable}
               </span>{' '}
-              de {d.shortLimit} disponibles
+              {d.available < 0 ? '' : `de ${d.shortLimit} `}
+              {d.suffix}
             </span>
             <span className="flex shrink-0 items-center gap-1 font-medium text-green-700 group-hover:text-green-800">
               {open ? 'Ocultar detalles' : 'Ver detalles'}
@@ -268,7 +293,11 @@ function CompactUsage({ refreshKey }: { refreshKey?: string }) {
           </a>
         </div>
       </details>
-      {d.exhausted && !open && <ExhaustedNotice d={d} />}
+      {d.pending || d.available < 0 ? (
+        <BalanceNotice d={d} />
+      ) : (
+        d.exhausted && !open && <ExhaustedNotice d={d} />
+      )}
     </section>
   )
 }
@@ -326,9 +355,11 @@ function FullUsage() {
             >
               {d.shortAvailable}
             </span>{' '}
-            de {d.shortLimit} disponibles
+            {d.available < 0 ? '' : `de ${d.shortLimit} `}
+            {d.suffix}
           </p>
           <UsageBar d={d} className="h-2" />
+          <BalanceNotice d={d} />
           <UsageBreakdown usage={usage} d={d} dateStyle="long" />
         </div>
       )}

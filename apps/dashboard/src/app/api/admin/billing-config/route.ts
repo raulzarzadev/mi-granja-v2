@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { aiBudgetsSchema, getAiBillingPolicy } from '@/lib/ai/billing-policy'
 import { isAuthError, isAuthenticatedUserAdmin, verifyBillingAuth } from '@/lib/billing-auth'
 import {
   BILLING_CONFIG_DOCUMENT,
@@ -26,8 +27,11 @@ export async function GET(request: NextRequest) {
     const context = await getAdminContext(request)
     if ('error' in context) return context.error
 
-    const tiers = await getBillingTiers(context.firestore)
-    return NextResponse.json({ tiers })
+    const [tiers, aiMonthlyUsd] = await Promise.all([
+      getBillingTiers(context.firestore),
+      getAiBillingPolicy(),
+    ])
+    return NextResponse.json({ tiers, aiMonthlyUsd })
   } catch (error) {
     console.error('Error cargando configuracion de billing:', error)
     return NextResponse.json({ error: 'No se pudo cargar la configuracion' }, { status: 500 })
@@ -44,6 +48,13 @@ export async function PUT(request: NextRequest) {
     if (!validated.tiers) {
       return NextResponse.json({ error: validated.error }, { status: 400 })
     }
+
+    const budgets = aiBudgetsSchema.safeParse(body.aiMonthlyUsd)
+    if (!budgets.success)
+      return NextResponse.json(
+        { error: 'Revisa el presupuesto de IA de cada plan.' },
+        { status: 400 },
+      )
 
     const currentTiers = await getBillingTiers(context.firestore)
     const hasMismatchedStripePrice = validated.tiers.find((tier) => {
@@ -65,6 +76,7 @@ export async function PUT(request: NextRequest) {
     await context.firestore.doc(BILLING_CONFIG_DOCUMENT).set(
       {
         tiers: serializeBillingTiers(validated.tiers),
+        aiMonthlyUsd: budgets.data,
         updatedAt: now,
         updatedBy: context.auth.uid,
         updatedByEmail: context.auth.email,
@@ -72,7 +84,7 @@ export async function PUT(request: NextRequest) {
       { merge: true },
     )
 
-    return NextResponse.json({ tiers: validated.tiers, updatedAt: now })
+    return NextResponse.json({ tiers: validated.tiers, aiMonthlyUsd: budgets.data, updatedAt: now })
   } catch (error) {
     console.error('Error guardando configuracion de billing:', error)
     return NextResponse.json({ error: 'No se pudo guardar la configuracion' }, { status: 500 })

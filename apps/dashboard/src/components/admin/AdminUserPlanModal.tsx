@@ -8,6 +8,8 @@ import { Modal } from '@/components/Modal'
 import { auth } from '@/lib/firebase'
 import type { PlanTier, PlanTierId } from '@/types/billing'
 
+import AdminAiUsageSummary from './AdminAiUsageSummary'
+
 interface UserPlanData {
   tierId: PlanTierId
   animalCount: number
@@ -32,10 +34,11 @@ export default function AdminUserPlanModal({
   userId: string
   email: string
   onClose: () => void
-  onSaved: () => Promise<void>
+  onSaved: (tierId: PlanTierId) => Promise<void>
 }) {
   const { notify } = useAppFeedback()
   const [data, setData] = useState<UserPlanData | null>(null)
+  const [budgets, setBudgets] = useState<Record<PlanTierId, number> | null>(null)
   const [tiers, setTiers] = useState<PlanTier[]>([])
   const [selected, setSelected] = useState<PlanTierId | ''>('')
   const [loading, setLoading] = useState(true)
@@ -66,14 +69,15 @@ export default function AdminUserPlanModal({
       ])
       if (!usageResponse.ok || !configResponse.ok)
         throw new Error('No se pudo cargar el plan y los precios configurados')
-      const [usage, config]: [UserPlanData, { tiers: PlanTier[] }] = await Promise.all([
-        usageResponse.json(),
-        configResponse.json(),
-      ])
+      const [usage, config]: [
+        UserPlanData,
+        { tiers: PlanTier[]; aiMonthlyUsd: Record<PlanTierId, number> },
+      ] = await Promise.all([usageResponse.json(), configResponse.json()])
       if (!config.tiers?.length || !config.tiers.some((tier) => tier.id === usage.tierId))
         throw new Error('La configuración de planes no está disponible')
       if (request.signal.aborted) return
       setData(usage)
+      setBudgets(config.aiMonthlyUsd)
       setTiers(config.tiers)
       setSelected(usage.tierId)
     } catch (error) {
@@ -90,8 +94,7 @@ export default function AdminUserPlanModal({
   }, [load])
 
   const save = async () => {
-    if (saveLock.current || loading || loadError || !tiers.some((tier) => tier.id === selected))
-      return
+    if (saveLock.current || loading || loadError || !tier) return
     saveLock.current = true
     setSaving(true)
     setSaveError('')
@@ -112,10 +115,23 @@ export default function AdminUserPlanModal({
     }
     notify('Plan actualizado correctamente', 'success')
     onClose()
-    await onSaved().catch(() => notify('Plan guardado. Actualiza la lista para ver los cambios.'))
+    await onSaved(tier.id).catch(() =>
+      notify('Plan guardado. Actualiza la lista para ver los cambios.'),
+    )
   }
 
+  const allowance = (plan: PlanTier) => {
+    const amount = budgets?.[plan.id]
+    if (amount === undefined) return 'Presupuesto de IA no disponible'
+    return amount === 0
+      ? 'Sin IA incluida'
+      : `IA · USD ${amount.toLocaleString('es-MX', { maximumFractionDigits: 6 })} al mes`
+  }
   const tier = tiers.find((tier) => tier.id === selected)
+  const planLabel = (plan: PlanTier) =>
+    plan.priceUsd === 0 && plan.label.trim().toLowerCase() === 'gratis'
+      ? plan.label
+      : `${plan.label} — ${formatPrice(plan.priceUsd)}`
   return (
     <Modal
       isOpen
@@ -191,6 +207,7 @@ export default function AdminUserPlanModal({
               </p>
               <p className="text-gray-500">Granjas y colaboradores no agregan cargos.</p>
             </div>
+            <AdminAiUsageSummary key={userId} userId={userId} />
             <div>
               <label
                 htmlFor="admin-plan-tier"
@@ -205,22 +222,22 @@ export default function AdminUserPlanModal({
                 disabled={saving}
                 options={tiers.map((tier) => ({
                   value: tier.id,
-                  label: `${tier.label} — ${formatPrice(tier.priceUsd)}${tier.isVisible === false ? ' (oculto)' : ''}`,
-                  description: tier.description,
+                  label: `${planLabel(tier)}${tier.isVisible === false ? ' (oculto)' : ''}`,
+                  description: [tier.description, allowance(tier)].filter(Boolean).join('\n'),
                 }))}
               />
             </div>
             {tier && (
               <div className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
-                <p className="font-semibold">
-                  {tier.label} · {formatPrice(tier.priceUsd)}
-                </p>
+                <p className="font-semibold">{planLabel(tier)}</p>
                 <p>{tier.description}</p>
+                <p className="mt-1 font-medium">{allowance(tier)}</p>
               </div>
             )}
             <p className="text-sm text-gray-500">
-              La asignación manual no genera cobros en Stripe. Una sincronización posterior de una
-              suscripción pagada puede actualizar el plan.
+              Cambiar de plan conserva el gasto del mes. La asignación manual no genera cobros en
+              Stripe. Una sincronización posterior de una suscripción pagada puede actualizar el
+              plan.
             </p>
           </div>
         )

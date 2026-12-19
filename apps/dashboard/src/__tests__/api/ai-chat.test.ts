@@ -1,8 +1,10 @@
 /** @jest-environment node */
 import { NextRequest } from 'next/server'
+import { POST as readTags } from '@/app/api/ai/animal-list/route'
 import { POST } from '@/app/api/ai/chat/route'
 import { finishChatHistory, startChatHistory } from '@/lib/ai/chat-history'
 import { runOperationalChat } from '@/lib/ai/chat-service'
+import { callAiAnimalListProvider } from '@/lib/ai/openrouter'
 import {
   consumeDailyAiUse,
   getDailyAiUsage,
@@ -10,6 +12,11 @@ import {
   resolveFarmPermissions,
 } from '@/lib/ai/server'
 
+jest.mock('@/lib/animal-list-feature', () => ({ ANIMAL_LIST_READER_ENABLED: true }))
+jest.mock('@/lib/ai/openrouter', () => ({
+  callAiAnimalListProvider: jest.fn(),
+  AiProviderChainError: class extends Error {},
+}))
 jest.mock('@/lib/ai/chat-history', () => ({
   startChatHistory: jest.fn().mockResolvedValue(undefined),
   finishChatHistory: jest.fn().mockResolvedValue(undefined),
@@ -154,4 +161,52 @@ it('marks failed provider calls without persisting internal error messages', asy
   expect(response.status).toBe(500)
   expect(finishChatHistory).toHaveBeenCalledWith('user', 'reservation', null)
   expect(JSON.stringify(await response.json())).not.toContain('private provider error')
+})
+
+it('entrega la respuesta que supera el saldo y rechaza la siguiente antes de llamar al modelo', async () => {
+  const usage = {
+    mode: 'credits' as const,
+    limit: 1,
+    used: 1.05,
+    remaining: -0.05,
+    creditBalanceUsd: -0.05,
+    allowed: false,
+  }
+  jest.mocked(consumeDailyAiUse).mockResolvedValue(usage)
+  const body = { farmId: 'farm', message: 'Hola', conversationId: 'chat' }
+  const response = await POST(request(body))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ message: 'Consulta', usage })
+  jest.mocked(getDailyAiUsage).mockResolvedValue(usage)
+  expect((await POST(request(body))).status).toBe(429)
+  expect(runOperationalChat).toHaveBeenCalledTimes(1)
+})
+
+it('permite la última lectura y bloquea la siguiente y el chat cuando comparten saldo negativo', async () => {
+  const usage = {
+    mode: 'credits' as const,
+    limit: 1,
+    used: 1.05,
+    remaining: -0.05,
+    creditBalanceUsd: -0.05,
+    allowed: false,
+  }
+  jest.mocked(consumeDailyAiUse).mockResolvedValue(usage)
+  jest.mocked(callAiAnimalListProvider).mockResolvedValue({
+    parsed: { items: [], notes: 'Listo' },
+    model: 'test',
+    provider: 'openrouter',
+    usage: { cost: 1.05 },
+  })
+  const body = { farmId: 'farm', images: ['data:image/jpeg;base64,AAAA'] }
+  const response = await readTags(request(body))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ notes: 'Listo', usage })
+  jest.mocked(getDailyAiUsage).mockResolvedValue(usage)
+  expect((await readTags(request(body))).status).toBe(429)
+  expect(
+    (await POST(request({ farmId: 'farm', message: 'Hola', conversationId: 'chat' }))).status,
+  ).toBe(429)
+  expect(callAiAnimalListProvider).toHaveBeenCalledTimes(1)
+  expect(runOperationalChat).not.toHaveBeenCalled()
 })

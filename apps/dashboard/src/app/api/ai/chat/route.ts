@@ -9,6 +9,7 @@ import {
   forbidden,
   getDailyAiUsage,
   hasPermission,
+  markAiProviderStarted,
   releaseAiUse,
   requireAiAuth,
   reserveAiUse,
@@ -86,7 +87,10 @@ export async function POST(request: NextRequest) {
     }
 
     const currentUsage = await getDailyAiUsage(auth.uid)
-    if (!currentUsage.isUnlimited && currentUsage.remaining <= 0) {
+    if (
+      !currentUsage.isUnlimited &&
+      (currentUsage.remaining <= 0 || currentUsage.needsReconciliation)
+    ) {
       await captureServerEvent(auth.uid, ANALYTICS_EVENTS.ai_limit_reached, {
         query_type: QUERY_TYPE,
         farm_id: farmId,
@@ -109,7 +113,9 @@ export async function POST(request: NextRequest) {
       farm_id: farmId,
       history_length: history.length,
     })
-    reservationId = await reserveAiUse(auth.uid)
+    const id = await reserveAiUse(auth.uid)
+    reservationId = id
+    const beforeSend = () => markAiProviderStarted(auth.uid, id)
     await startChatHistory({
       userId: auth.uid,
       reservationId,
@@ -120,6 +126,7 @@ export async function POST(request: NextRequest) {
     })
     const startedAt = Date.now()
     const ai = await runOperationalChat({
+      beforeSend,
       message,
       farmId,
       userId: auth.uid,
@@ -156,9 +163,7 @@ export async function POST(request: NextRequest) {
       model: ai.model,
       tokens: totalAiTokens(ai.usage),
     }).catch((error) => console.error('No se pudo completar el historial de IA:', error))
-    if (usage.allowed === false) {
-      return NextResponse.json({ error: aiQuotaMessage(usage), usage }, { status: 429 })
-    }
+    // La reserva autorizó esta respuesta. El saldo limita la siguiente petición.
 
     return NextResponse.json({
       kind: ai.parsed.kind,

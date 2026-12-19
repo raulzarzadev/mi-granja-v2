@@ -5,6 +5,7 @@ import { PLAN_TIERS } from '@/types/billing'
 jest.mock('@/lib/firebase', () => ({
   auth: { currentUser: { getIdToken: async () => 'admin-token' } },
 }))
+const aiMonthlyUsd = { free: 1, inicial: 1, basico: 1, pro: 8, rancho: 12, empresarial: 96 }
 beforeEach(() => jest.clearAllMocks())
 it('muestra el rechazo junto al botón persistente y conserva los cambios', async () => {
   jest.mocked(fetch).mockImplementation(async (_url, options) =>
@@ -15,7 +16,7 @@ it('muestra el rechazo junto al botón persistente y conserva los cambios', asyn
             error: 'Actualiza el Price ID de Stripe para Pro antes de cambiar su precio',
           }),
         } as Response)
-      : ({ ok: true, json: async () => ({ tiers: PLAN_TIERS }) } as Response),
+      : ({ ok: true, json: async () => ({ tiers: PLAN_TIERS, aiMonthlyUsd }) } as Response),
   )
   render(<AdminPricing />)
   fireEvent.change(await screen.findByDisplayValue('Pro'), { target: { value: 'Mi Pro' } })
@@ -33,7 +34,7 @@ it('confirma el guardado junto al botón y bloquea envíos repetidos', async () 
       ? new Promise((resolve) => {
           finish = resolve
         })
-      : ({ ok: true, json: async () => ({ tiers: PLAN_TIERS }) } as Response),
+      : ({ ok: true, json: async () => ({ tiers: PLAN_TIERS, aiMonthlyUsd }) } as Response),
   )
   render(<AdminPricing />)
   await screen.findByDisplayValue('Pro')
@@ -44,15 +45,16 @@ it('confirma el guardado junto al botón y bloquea envíos repetidos', async () 
       jest.mocked(fetch).mock.calls.filter(([, options]) => options?.method === 'PUT'),
     ).toHaveLength(1),
   )
-  finish({ ok: true, json: async () => ({ tiers: PLAN_TIERS }) } as Response)
+  finish({ ok: true, json: async () => ({ tiers: PLAN_TIERS, aiMonthlyUsd }) } as Response)
   expect(await screen.findByRole('status')).toHaveTextContent('actualizados correctamente')
   expect(screen.getByRole('status').parentElement).toHaveClass('sticky')
 })
 
 it('aumentar el límite gratis ajusta los rangos siguientes antes de guardar', async () => {
-  jest
-    .mocked(fetch)
-    .mockResolvedValue({ ok: true, json: async () => ({ tiers: PLAN_TIERS }) } as Response)
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    json: async () => ({ tiers: PLAN_TIERS, aiMonthlyUsd }),
+  } as Response)
   render(<AdminPricing />)
   await screen.findByDisplayValue('Pro')
   const maxInputs = screen.getAllByLabelText('Límite máximo')
@@ -74,9 +76,10 @@ it('aumentar el límite gratis ajusta los rangos siguientes antes de guardar', a
 })
 
 it('los planes archivados no empujan los rangos activos ni se alteran al cambiar el plan gratis', async () => {
-  jest
-    .mocked(fetch)
-    .mockResolvedValue({ ok: true, json: async () => ({ tiers: PLAN_TIERS }) } as Response)
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    json: async () => ({ tiers: PLAN_TIERS, aiMonthlyUsd }),
+  } as Response)
   render(<AdminPricing />)
   await screen.findByDisplayValue('Pro')
   const offering = screen.getAllByRole('checkbox', { name: 'Ofrecer' })
@@ -99,4 +102,22 @@ it('los planes archivados no empujan los rangos activos ni se alteran al cambiar
     minAnimals: 100,
     maxAnimals: 500,
   })
+})
+
+it('guarda un presupuesto independiente por plan y admite cero sin cambiar los precios', async () => {
+  jest.mocked(fetch).mockResolvedValue({
+    ok: true,
+    json: async () => ({ tiers: PLAN_TIERS, aiMonthlyUsd }),
+  } as Response)
+  render(<AdminPricing />)
+  const inputs = await screen.findAllByLabelText(/Presupuesto de IA/)
+  expect(inputs).toHaveLength(PLAN_TIERS.length)
+  fireEvent.change(inputs[0], { target: { value: '0' } })
+  fireEvent.change(inputs[3], { target: { value: '2.75' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar planes y precios' }))
+  await screen.findByRole('status')
+  const call = jest.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'PUT')!
+  const saved = JSON.parse(String(call[1]?.body))
+  expect(saved.aiMonthlyUsd).toEqual({ ...aiMonthlyUsd, free: 0, pro: 2.75 })
+  expect(saved.tiers[3].priceUsd).toBe(PLAN_TIERS[3].priceUsd)
 })

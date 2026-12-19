@@ -48,7 +48,7 @@
     "apps/dashboard/src/components/assistant/BatchProposalCard.tsx",
     "apps/dashboard/src/lib/ai/credits.ts",
     "apps/dashboard/src/lib/ai/billing-policy.ts",
-    "apps/dashboard/src/app/api/admin/ai-billing-policy/route.ts",
+    "apps/dashboard/src/app/api/admin/billing-config/route.ts",
     "apps/dashboard/src/lib/domain/reminder-service.ts",
     "apps/dashboard/src/lib/domain/farm-area-service.ts",
     "apps/dashboard/src/lib/ai/inventory-plan.ts",

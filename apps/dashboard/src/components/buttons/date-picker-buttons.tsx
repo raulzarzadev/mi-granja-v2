@@ -99,7 +99,7 @@ function Popover({
   return (
     <div
       ref={ref}
-      className={`${inline ? '' : 'absolute top-full left-0 z-50'} mt-1 rounded-lg border border-gray-200 bg-white p-2 shadow-lg`}
+      className={`${inline ? '' : 'absolute top-full left-0 z-50'} mt-1 w-full min-w-0 rounded-lg border border-gray-200 bg-white p-2 shadow-lg`}
     >
       {children}
     </div>
@@ -196,15 +196,15 @@ export function DatePickerButtons({
   }
 
   const btnBase = disabled
-    ? 'h-10 rounded-md border border-gray-200 bg-gray-50 px-3 text-sm font-medium text-gray-400 cursor-not-allowed'
-    : 'h-10 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 active:bg-gray-100 cursor-pointer'
+    ? 'min-h-11 rounded-md border border-gray-200 bg-gray-50 px-3 text-sm font-medium text-gray-400 cursor-not-allowed'
+    : 'min-h-11 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 active:bg-gray-100 cursor-pointer'
 
   const { day: dayPh = 'Día', month: monthPh = 'Mes', year: yearPh = 'Año' } = placeholders
 
   return (
-    <div className="relative max-w-sm">
+    <div className="relative w-full min-w-0 max-w-sm">
       {(label || showToday) && (
-        <div className="flex items-center justify-between mb-1">
+        <div className="flex items-center justify-between gap-1 mb-1">
           {label && <label className="text-sm font-semibold text-gray-900">{label}</label>}
           {showToday && (
             <button
@@ -217,7 +217,7 @@ export function DatePickerButtons({
           )}
         </div>
       )}
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {/* Day */}
         <button
           type="button"
@@ -231,7 +231,7 @@ export function DatePickerButtons({
         <button
           type="button"
           onClick={() => !disabled && setActivePicker(activePicker === 'month' ? null : 'month')}
-          className={`${btnBase} flex-1 text-center ${activePicker === 'month' ? 'ring-2 ring-blue-500' : ''}`}
+          className={`${btnBase} min-w-14 flex-1 text-center ${activePicker === 'month' ? 'ring-2 ring-blue-500' : ''}`}
         >
           {month ? MONTHS_SHORT[month - 1] : <span className="text-gray-500">{monthPh}</span>}
         </button>
@@ -269,14 +269,11 @@ export function DatePickerButtons({
 
       {/* Day picker — calendar grid */}
       <Popover open={activePicker === 'day'} onClose={() => setActivePicker(null)} inline={inline}>
-        <table className="border-collapse">
+        <table className="w-full table-fixed border-collapse">
           <thead>
             <tr>
               {DAYS_HEADER.map((dh) => (
-                <th
-                  key={dh}
-                  className="h-7 w-9 text-center text-[10px] font-semibold text-gray-500"
-                >
+                <th key={dh} className="h-7 text-center text-[10px] font-semibold text-gray-500">
                   {dh}
                 </th>
               ))}
@@ -303,7 +300,7 @@ export function DatePickerButtons({
                             updateDate(d, month, year)
                             setActivePicker(null)
                           }}
-                          className={`h-8 w-8 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                          className={`h-9 w-full rounded-md text-sm font-medium transition-colors cursor-pointer ${
                             d === day ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
                           }`}
                         >
@@ -327,7 +324,7 @@ export function DatePickerButtons({
         onClose={() => setActivePicker(null)}
         inline={inline}
       >
-        <div className="grid grid-cols-4 gap-1 w-80">
+        <div className="grid grid-cols-4 gap-1">
           {MONTHS_SHORT.map((m, i) => (
             <button
               key={m}
@@ -336,7 +333,7 @@ export function DatePickerButtons({
                 updateDate(day, i + 1, year)
                 setActivePicker(null)
               }}
-              className={`h-9 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+              className={`min-h-11 rounded-md text-sm font-medium transition-colors cursor-pointer ${
                 i + 1 === month ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
               }`}
             >
@@ -346,65 +343,55 @@ export function DatePickerButtons({
         </div>
       </Popover>
 
-      {/* Year picker — fixed table row */}
+      {/* Selector de año por década */}
       <Popover open={activePicker === 'year'} onClose={() => setActivePicker(null)} inline={inline}>
-        <table className="border-collapse">
-          <thead>
-            <tr>
-              <th className="p-0">
-                <button
-                  type="button"
-                  disabled={yearPageStart <= minYear}
-                  onClick={() => setYearPageStart((s) => Math.max(s - 10, getDecadeStart(minYear)))}
-                  className="p-1 rounded-md text-gray-600 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                  aria-label="Años más antiguos"
-                >
-                  <PiCaretLeft className="w-3 h-3" />
-                </button>
-              </th>
-              <th colSpan={8} className="text-center text-xs text-gray-500 font-medium">
-                {yearPageStart}–{yearPageStart + 9}
-              </th>
-              <th className="p-0 text-right">
-                <button
-                  type="button"
-                  disabled={yearPageStart + 9 >= maxYear}
-                  onClick={() => setYearPageStart((s) => Math.min(s + 10, getDecadeStart(maxYear)))}
-                  className="p-1 rounded-md text-gray-600 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                  aria-label="Años más recientes"
-                >
-                  <PiCaretRight className="w-3 h-3" />
-                </button>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              {Array.from({ length: 10 }, (_, i) => {
-                const y = yearPageStart + i
-                const inRange = y >= minYear && y <= maxYear
-                return (
-                  <td key={y} className="p-0.5" style={{ width: '2.75rem' }}>
-                    {inRange ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateDate(day, month, y)
-                          setActivePicker(null)
-                        }}
-                        className={`h-8 w-full rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                          y === year ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
-                        }`}
-                      >
-                        {y}
-                      </button>
-                    ) : null}
-                  </td>
-                )
-              })}
-            </tr>
-          </tbody>
-        </table>
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            disabled={yearPageStart <= minYear}
+            onClick={() => setYearPageStart((s) => Math.max(s - 10, getDecadeStart(minYear)))}
+            className="grid size-11 place-items-center rounded-md text-gray-600 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            aria-label="Años más antiguos"
+          >
+            <PiCaretLeft className="w-3 h-3" />
+          </button>
+          <span className="text-center text-xs text-gray-500 font-medium">
+            {yearPageStart}–{yearPageStart + 9}
+          </span>
+          <button
+            type="button"
+            disabled={yearPageStart + 9 >= maxYear}
+            onClick={() => setYearPageStart((s) => Math.min(s + 10, getDecadeStart(maxYear)))}
+            className="grid size-11 place-items-center rounded-md text-gray-600 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            aria-label="Años más recientes"
+          >
+            <PiCaretRight className="w-3 h-3" />
+          </button>
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {Array.from({ length: 10 }, (_, i) => {
+            const y = yearPageStart + i
+            const inRange = y >= minYear && y <= maxYear
+            return (
+              <div key={y}>
+                {inRange ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateDate(day, month, y)
+                      setActivePicker(null)
+                    }}
+                    className={`min-h-11 w-full rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      y === year ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    {y}
+                  </button>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
       </Popover>
 
       {/* Time picker */}
@@ -414,7 +401,7 @@ export function DatePickerButtons({
           onClose={() => setActivePicker(null)}
           inline={inline}
         >
-          <div className="w-60">
+          <div className="w-full">
             <div className="flex flex-wrap gap-1 mb-2">
               {QUICK_HOURS.map((qh) => (
                 <button
@@ -435,7 +422,7 @@ export function DatePickerButtons({
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 border-t border-gray-100 pt-2">
+            <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-2">
               <input
                 type="text"
                 inputMode="numeric"

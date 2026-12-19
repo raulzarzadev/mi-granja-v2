@@ -25,6 +25,7 @@ import AdminAiConfig from './AdminAiConfig'
 import AdminFarmProfileCharts from './AdminFarmProfileCharts'
 import AdminPricing from './AdminPricing'
 import AdminUserActions from './AdminUserActions'
+import AdminUserPlanModal from './AdminUserPlanModal'
 
 // ── Types ──
 
@@ -192,19 +193,7 @@ export default function AdminDashboard() {
 
   // User action modals
   const [actionUser, setActionUser] = useState<any>(null)
-  const [planUser, setPlanUser] = useState<any>(null)
-  const [planData, setPlanData] = useState<{
-    tierId: PlanTierId
-    planType: string
-    animalCount: number
-    requiredTierId: PlanTierId
-    animalLimit: number | null
-    actualFarmCount: number
-    actualCollaboratorCount: number
-  } | null>(null)
-  const [tierInput, setTierInput] = useState<PlanTierId>('free')
-  const [isSavingPlan, setIsSavingPlan] = useState(false)
-  const [isLoadingPlan, setIsLoadingPlan] = useState(false)
+  const [planUser, setPlanUser] = useState<{ id: string; email: string } | null>(null)
   const [isMarketingModalOpen, setIsMarketingModalOpen] = useState(false)
   const [marketingUser, setMarketingUser] = useState<any | null>(null)
   const [marketingSubject, setMarketingSubject] = useState('')
@@ -284,57 +273,6 @@ export default function AdminDashboard() {
   const goTo = useCallback((index: number) => {
     setPath((prev) => prev.slice(0, index))
   }, [])
-
-  // ── Plan modal helpers ──
-
-  const openPlanModal = useCallback(async (u: any) => {
-    setPlanUser(u)
-    setPlanData(null)
-    setTierInput('free')
-    setIsLoadingPlan(true)
-    try {
-      const token = await auth.currentUser?.getIdToken()
-      if (!token) return
-      const res = await fetch(`/api/admin/billing?userId=${u.id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setPlanData(data)
-        setTierInput(data.tierId)
-      }
-    } catch (err) {
-      console.error('Error cargando plan:', err)
-    } finally {
-      setIsLoadingPlan(false)
-    }
-  }, [])
-
-  const handleSavePlan = async () => {
-    if (!planUser) return
-    setIsSavingPlan(true)
-    try {
-      const token = await auth.currentUser?.getIdToken()
-      if (!token) return
-      const res = await fetch('/api/admin/billing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ userId: planUser.id, tierId: tierInput }),
-      })
-      if (res.ok) {
-        setPlanUser(null)
-        notify('Plan actualizado correctamente', 'success')
-      } else {
-        const data = await res.json()
-        notify(data.error || 'Error al guardar')
-      }
-    } catch (err) {
-      console.error('Error guardando plan:', err)
-      notify('Error al guardar el plan')
-    } finally {
-      setIsSavingPlan(false)
-    }
-  }
 
   const loadCampaigns = useCallback(async () => {
     setIsLoadingCampaigns(true)
@@ -1632,7 +1570,7 @@ export default function AdminDashboard() {
             const u = rawData.users?.find((x: any) => x.id === view.userId)
             if (!u) return null
             return (
-              <div className="flex gap-3 mt-4">
+              <div className="flex flex-wrap gap-3 mt-4">
                 <button
                   onClick={() => setActionUser(u)}
                   className="px-4 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-colors"
@@ -1640,7 +1578,7 @@ export default function AdminDashboard() {
                   Gestionar usuario
                 </button>
                 <button
-                  onClick={() => openPlanModal(u)}
+                  onClick={() => setPlanUser(u)}
                   className="px-4 py-2 text-sm font-medium text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors"
                 >
                   Gestionar Plan
@@ -1671,90 +1609,21 @@ export default function AdminDashboard() {
         />
       )}
 
-      {/* Modal gestion de plan */}
       {planUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-1">Gestionar Plan</h3>
-            <p className="text-sm text-gray-500 mb-4">{planUser.email}</p>
-
-            {isLoadingPlan ? (
-              <div className="flex justify-center py-8">
-                <LoadingSpinner />
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {planData && (
-                  <div className="bg-gray-50 rounded-lg p-4 space-y-2">
-                    <p className="text-sm font-medium text-gray-700">Uso actual</p>
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Granjas:</span>
-                        <span className="font-medium text-gray-900">
-                          {planData.actualFarmCount}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Colaboradores:</span>
-                        <span className="font-medium text-gray-900">
-                          {planData.actualCollaboratorCount}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex justify-between text-sm pt-2 border-t border-gray-200">
-                      <span className="text-gray-500">Animales activos:</span>
-                      <span className="font-bold text-gray-900">{planData.animalCount}</span>
-                    </div>
-                    <p className="text-xs text-gray-400">
-                      1 granja incluida gratis. Cada granja extra o colaborador usa 1 lugar.
-                    </p>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Tier asignado
-                  </label>
-                  <select
-                    value={tierInput}
-                    onChange={(e) => setTierInput(e.target.value as PlanTierId)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
-                  >
-                    {billingTiers.map((tier) => (
-                      <option key={tier.id} value={tier.id}>
-                        {tier.label} — {tier.description}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Tier requerido por inventario: {planData?.requiredTierId ?? 'free'}.
-                  </p>
-                </div>
-
-                <div className="rounded-md bg-green-50 p-3">
-                  <p className="text-sm font-medium capitalize text-green-800">{tierInput}</p>
-                </div>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={() => setPlanUser(null)}
-                className="px-4 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50"
-                disabled={isSavingPlan}
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleSavePlan}
-                disabled={isSavingPlan || isLoadingPlan}
-                className="px-4 py-2 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50"
-              >
-                {isSavingPlan ? 'Guardando...' : 'Guardar'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <AdminUserPlanModal
+          key={planUser.id}
+          userId={planUser.id}
+          email={planUser.email}
+          onClose={() => setPlanUser(null)}
+          onSaved={async (tierId) => {
+            setRawData((prev) => ({
+              ...prev,
+              users: prev.users.map((user) =>
+                user.id === planUser.id ? { ...user, tierId } : user,
+              ),
+            }))
+          }}
+        />
       )}
 
       {isMarketingModalOpen && (

@@ -73,7 +73,7 @@ Véase [ADR-006](../decisions/006-stripe-animal-tiers.md).
 checkout y suscripción. La suscripción activa por sí sola no abona créditos:
 el webhook de factura mensual pagada concede el saldo de forma idempotente.
 Si faltó ese evento, verificar la factura en Stripe antes de reconciliar el ciclo;
-no simular otro cobro ni asignar créditos por cambiar manualmente el plan.
+no simular otro cobro para reconciliar la factura.
 
 En `/plan`, «Volver al panel» navega directamente a `/` mediante reemplazo
 de ruta. No usa el historial del navegador, que puede apuntar a Stripe después
@@ -84,8 +84,18 @@ desglose Incluido / Usado / Disponible, la fecha de renovación o reinicio y qu�
 significan los créditos (incluidos en el plan, no un cargo). En el panel del
 asistente el mismo componente se reduce a una barra con «Ver detalles». Usa la misma fuente de cuota que el chat, con
 actualización manual y estado de carga/error. El endpoint `/api/billing/ai-usage`
-proyecta solo consultas o créditos visibles, con caché deshabilitada.
+devuelve el gasto, el saldo y el límite en USD, con caché deshabilitada.
 
-El consumo incluye fecha/hora en America/Mazatlan: próxima medianoche para
-consultas gratis o fin del periodo de la cartera para créditos. El nuevo abono
-requiere pago confirmado; una renovación cancelada muestra solo fin de ciclo.
+### Presupuesto mensual de IA
+
+Administración → Precios guarda los importes de cada plan junto con los precios en
+`settings/billing.aiMonthlyUsd`. El importe visible es el gasto autorizado. Un valor de cero
+desactiva la IA del plan. El permiso individual de IA ilimitada conserva prioridad.
+La primera lectura convierte los límites diarios a USD 1 al mes y usa el presupuesto
+real anterior para los planes con créditos. El primer guardado persiste estos importes.
+
+Gratis y las asignaciones manuales usan el mes de Mazatlán, con reinicio el día 1.
+El gasto del mes se conserva al editar el límite. Las suscripciones con factura pagada
+mantienen su ciclo y su presupuesto hasta la próxima renovación. El gasto de una
+petición se registra al recibir su costo, que puede exceder el último saldo disponible.
+El saldo negativo se muestra hasta renovar el periodo y bloquea nuevas consultas. No genera un cargo adicional. Un consumo pendiente de verificación se indica por separado.

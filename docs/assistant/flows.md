@@ -11,7 +11,7 @@ Estado: **catálogo tipado y ejecutor de propuestas implementados; validación i
 
 ## Primera versión operativa
 
-En el alta manual de animales, «Nuevo» y «Parto» comparten la hoja inferior en móvil. Cambiar de pestaña mantiene el mismo diálogo y no ejecuta ningún movimiento.
+En el alta manual de animales, «Nuevo» y «Parto» comparten la hoja inferior en móvil. Cambiar de pestaña mantiene el mismo diálogo y no ejecuta ningún movimiento. En «Gestante», el selector de fecha se ajusta al ancho de su columna y mantiene accesibles los doce meses y el campo «Macho».
 
 | Intención | Consulta o datos necesarios | Revisión y ejecución existentes | Efecto esperado |
 | --- | --- | --- | --- |
@@ -197,15 +197,13 @@ animal dentro de una transacción y conservan el tope de 50 referencias.
 
 ## Admisión y consumo de IA
 
-Chat y lectura de aretes comparten la cuota por usuario. Cada petición debe reservar antes de llamar al modelo y liquidar con el mismo ID, o marcar su error. Gratis: tres consultas diarias iniciales, editables por administrador, también en desarrollo. Plan con regalo: balance del ciclo pagado y sus límites vigentes; créditos agotados no habilitan llamadas ilimitadas ni otras tres gratis durante ese ciclo. Se reanudan con el siguiente pago mensual acreditado.
+Chat y lectura de aretes comparten un presupuesto mensual en USD por cuenta. Se reserva una petición y se liquida su costo reportado una sola vez. El saldo visible equivale al importe real restante. Gratis y planes manuales se renuevan el primer día del mes en Mazatlán. Stripe mantiene los ciclos de pago confirmados. Se entrega la última respuesta incluso si deja saldo negativo. El chat y el lector rechazan nuevas consultas con saldo menor o igual a cero o con un importe pendiente de verificar. El vencimiento de la reserva se comprueba al intentar reservar de nuevo.
 
 La excepción individual vigente tiene prioridad sobre ambas cuotas. El servidor vuelve a comprobarla en la reserva. Admite una consulta ilimitada simultánea con bloqueo recuperable a los cinco minutos. Una reserva se liquida según su modo original aunque el permiso cambie. Al revocar o vencer, las siguientes solicitudes vuelven al plan sin descontar las consultas ilimitadas.
 
-Los grants de `aiCreditWallets/{uid}/grants` son idempotentes por suscripción/periodo; `aiUsageReservations` conserva estado y costo de cada solicitud. El webhook no habilita escrituras del asistente: las propuestas siguen requiriendo confirmación independiente. Leer/confirmar una propuesta persistida no consume una consulta nueva al modelo. El panel Admin → IA cambia la política futura; no abona por pulsar Guardar ni por cambiar el plan de un usuario manualmente.
+Los grants de `aiCreditWallets/{uid}/grants` son idempotentes por suscripción/periodo; `aiUsageReservations` conserva estado y costo de cada solicitud. El webhook no habilita escrituras del asistente: las propuestas siguen requiriendo confirmación independiente. Leer/confirmar una propuesta persistida no consume una consulta nueva al modelo. Administración → Precios define el límite de cada plan. Los cambios manuales conservan el gasto mensual y una factura repetida no reinicia el saldo.
 
-La página /plan utiliza una tabla comparativa de planes activos con precio, rango de animales y límites de IA cargados desde la política de Admin. La API autenticada /api/billing/ai-benefits expone solo consultas diarias, tier y créditos visibles; excluye presupuesto/proporción internos. El regalo se presenta como posterior al pago y no acumulable. Se conservan los flujos de selección y Stripe existentes.
-
-Multiplicadores de IA: Pro es la base; Rancho recibe 4× y Empresarial hasta 20×, configurables en Admin → IA. Con la base USD 5 visible/USD 1 interno, son USD 20/USD 4 para Rancho y hasta USD 100/USD 20 para Empresarial. La política limita los multiplicadores a 20. Los regalos se multiplican al acreditar el siguiente ciclo pagado y los saldos anteriores conservan sus condiciones; Empresarial requiere la facturación mensual de Stripe correspondiente al acuerdo. La comparativa muestra los importes visibles y «hasta» para Empresarial.
+La comparativa de /plan y Gestionar plan muestran el presupuesto mensual de cada opción. La API autenticada `/api/billing/ai-benefits` devuelve `aiMonthlyUsd` por identificador de plan.
 
 ## Panel de conversaciones
 

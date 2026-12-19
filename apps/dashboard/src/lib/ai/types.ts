@@ -75,6 +75,7 @@ export interface AiUsageResult {
   resetsAt?: string
   renewalCancelled?: boolean
   mode?: 'daily' | 'credits' | 'unlimited'
+  needsReconciliation?: boolean
   creditBalanceUsd?: number
   limit: number
   used: number

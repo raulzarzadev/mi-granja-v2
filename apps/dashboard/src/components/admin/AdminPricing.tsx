@@ -27,6 +27,8 @@ function recalculateRanges(tiers: PlanTier[]): PlanTier[] {
 }
 
 export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
+  const [budgets, setBudgets] = useState<Partial<Record<PlanTierId, number | ''>>>({})
+  const [savedBudgets, setSavedBudgets] = useState<Partial<Record<PlanTierId, number>>>({})
   const [tiers, setTiers] = useState<PlanTier[]>(PLAN_TIERS)
   const [savedTiers, setSavedTiers] = useState<PlanTier[]>(PLAN_TIERS)
   const [isLoading, setIsLoading] = useState(true)
@@ -46,6 +48,8 @@ export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'No se pudo cargar la configuracion')
+      setBudgets(data.aiMonthlyUsd)
+      setSavedBudgets(data.aiMonthlyUsd)
       setTiers(data.tiers)
       setSavedTiers(data.tiers)
       onTiersChange?.(data.tiers)
@@ -73,6 +77,17 @@ export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
 
   async function handleSave() {
     if (saveLock.current) return
+    if (
+      tiers.some(({ id }) => {
+        const amount = budgets?.[id]
+        return (
+          typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > 200000
+        )
+      })
+    ) {
+      setError('Completa el presupuesto de IA de cada plan con un importe de 0 a 200,000 USD.')
+      return
+    }
     saveLock.current = true
     setIsSaving(true)
     setError(null)
@@ -87,7 +102,7 @@ export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ tiers }),
+        body: JSON.stringify({ tiers, aiMonthlyUsd: budgets }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok)
@@ -96,6 +111,8 @@ export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
         throw new Error(
           'El servidor no confirmó los planes guardados. Revisa la conexión e intenta nuevamente.',
         )
+      setBudgets(data.aiMonthlyUsd)
+      setSavedBudgets(data.aiMonthlyUsd)
       setTiers(data.tiers)
       setSavedTiers(data.tiers)
       onTiersChange?.(data.tiers)
@@ -141,6 +158,11 @@ export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
         <p className="mt-2 max-w-3xl text-sm text-gray-600">
           Para retirar un plan, archívalo desactivando “Ofrecer”. Se conservará para el historial,
           pero no aparecerá al contratar y los planes disponibles cerrarán el rango automáticamente.
+        </p>
+        <p className="mt-2 text-sm text-gray-600">
+          Cada cuenta comparte su presupuesto de IA entre el chat y la lectura de aretes. Se
+          descuenta el costo real en USD. Usa 0 para desactivar la IA del plan. Los ciclos ya
+          pagados conservan su presupuesto hasta la renovación.
         </p>
         <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           El Price ID determina el cobro real en Stripe. Si cambias un precio, registra también el
@@ -257,6 +279,35 @@ export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
 
                 <p className="min-h-5 text-xs text-gray-500">{tier.description}</p>
 
+                <div>
+                  <label
+                    htmlFor={`tier-ai-${tier.id}`}
+                    className="block text-sm font-medium text-gray-700"
+                  >
+                    Presupuesto de IA · USD al mes
+                    <span className="sr-only"> para {tier.label}</span>
+                  </label>
+                  <input
+                    type="number"
+                    id={`tier-ai-${tier.id}`}
+                    min="0"
+                    max="200000"
+                    step="any"
+                    inputMode="decimal"
+                    disabled={isSaving}
+                    required
+                    value={budgets?.[tier.id] ?? ''}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value
+                      setSuccess(null)
+                      setBudgets((current) => ({
+                        ...current,
+                        [tier.id]: value === '' ? '' : Number(value),
+                      }))
+                    }}
+                    className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-gray-300 px-3 text-base tabular-nums focus-visible:outline-green-700 disabled:opacity-60"
+                  />
+                </div>
                 {!isFree && tier.id !== 'empresarial' && (
                   <details className="rounded-lg border border-gray-200 bg-gray-50 p-3">
                     <summary className="cursor-pointer text-sm font-medium text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700">
@@ -308,6 +359,7 @@ export default function AdminPricing({ onTiersChange }: AdminPricingProps) {
             type="button"
             disabled={isSaving}
             onClick={() => {
+              setBudgets(savedBudgets)
               setTiers(savedTiers)
               setError(null)
               setSuccess(null)

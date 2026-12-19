@@ -206,6 +206,7 @@ export const ExampleModalAnimalForm = () => {
     <div className="space-y-4">
       {/* Modal para crear animal */}
       <ModalAnimalForm />
+      <ModalAnimalForm formVariant="simple" openLabel="Alta simple de animal" />
 
       {/* Modal para editar animal con botón personalizado */}
       <ModalAnimalForm

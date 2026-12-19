@@ -59,6 +59,7 @@ export class AiProviderChainError extends Error {
 }
 
 async function callProviderOnce({
+  beforeSend,
   provider,
   apiKey,
   model,
@@ -68,6 +69,7 @@ async function callProviderOnce({
   history = [],
   diagnosticErrors = false,
 }: {
+  beforeSend?: () => Promise<void>
   provider: AiProvider
   apiKey: string
   model: string
@@ -84,7 +86,7 @@ async function callProviderOnce({
 }> {
   let res: Response
   try {
-    res = await fetch(PROVIDER_ENDPOINTS[provider], {
+    const request: RequestInit = {
       method: 'POST',
       signal: AbortSignal.timeout(35_000),
       headers: {
@@ -140,7 +142,9 @@ async function callProviderOnce({
           },
         ],
       }),
-    })
+    }
+    await beforeSend?.()
+    res = await fetch(PROVIDER_ENDPOINTS[provider], request)
   } catch (error) {
     console.error(
       'AI provider network error:',
@@ -223,11 +227,13 @@ export async function callAiProvider({
   context,
   history = [],
   diagnostics = false,
+  beforeSend,
 }: {
   message: string
   farmName: string
   context: unknown
   history?: { role: 'user' | 'assistant'; text: string }[]
+  beforeSend?: () => Promise<void>
   diagnostics?: boolean
 }): Promise<{
   parsed: OperationalModelResponse
@@ -251,6 +257,7 @@ export async function callAiProvider({
     }
     try {
       const result = await callProviderOnce({
+        beforeSend,
         provider,
         apiKey,
         model,
@@ -295,11 +302,13 @@ Reglas:
 - Responde con JSON compacto, sin sangría ni saltos de línea: {"items":[{"t":"147A","c":"high","i":0}],"notes":""}. No repitas un arete salvo que realmente aparezca otra vez en la foto.`
 
 async function callAnimalListProviderOnce({
+  beforeSend,
   provider,
   apiKey,
   model,
   images,
 }: {
+  beforeSend?: () => Promise<void>
   provider: AiProvider
   apiKey: string
   model: string
@@ -312,7 +321,7 @@ async function callAnimalListProviderOnce({
 }> {
   let res: Response
   try {
-    res = await fetch(PROVIDER_ENDPOINTS[provider], {
+    const request: RequestInit = {
       method: 'POST',
       signal: AbortSignal.timeout(120_000),
       headers: {
@@ -364,7 +373,9 @@ async function callAnimalListProviderOnce({
           },
         ],
       }),
-    })
+    }
+    await beforeSend?.()
+    res = await fetch(PROVIDER_ENDPOINTS[provider], request)
   } catch (error) {
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       throw error
@@ -421,7 +432,13 @@ async function callAnimalListProviderOnce({
   }
 }
 
-export async function callAiAnimalListProvider({ images }: { images: string[] }): Promise<{
+export async function callAiAnimalListProvider({
+  images,
+  beforeSend,
+}: {
+  images: string[]
+  beforeSend?: () => Promise<void>
+}): Promise<{
   parsed: AnimalListAiResponse
   model: string
   provider: AiProvider
@@ -446,7 +463,7 @@ export async function callAiAnimalListProvider({ images }: { images: string[] })
   }
 
   try {
-    return await callAnimalListProviderOnce({ provider, apiKey, model, images })
+    return await callAnimalListProviderOnce({ beforeSend, provider, apiKey, model, images })
   } catch (error) {
     const timedOut =
       error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')

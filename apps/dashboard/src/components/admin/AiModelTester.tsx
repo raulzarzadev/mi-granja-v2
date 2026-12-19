@@ -23,7 +23,6 @@ interface ChatMessage {
   model?: string
   usage?: Record<string, unknown> | null
   attempts?: Attempt[]
-  clientDailyLimit?: number
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -42,7 +41,6 @@ export default function AiModelTester({ farms }: { farms: FarmOption[] }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [error, setError] = useState<string | null>(null)
   const [isSending, setIsSending] = useState(false)
-  const [clientDailyLimit, setClientDailyLimit] = useState<number | null>(null)
   const [failedAttempts, setFailedAttempts] = useState<Attempt[]>([])
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
@@ -73,9 +71,6 @@ export default function AiModelTester({ farms }: { farms: FarmOption[] }) {
         }),
       })
       const payload = await response.json().catch(() => ({}))
-      if (typeof payload.clientDailyLimit === 'number') {
-        setClientDailyLimit(payload.clientDailyLimit)
-      }
       setFailedAttempts(Array.isArray(payload.attempts) ? payload.attempts : [])
       if (!response.ok) throw new Error(payload.error || 'El flujo de IA no pudo responder')
       setMessages((current) => [
@@ -88,7 +83,6 @@ export default function AiModelTester({ farms }: { farms: FarmOption[] }) {
           model: payload.model,
           usage: payload.usage,
           attempts: payload.attempts,
-          clientDailyLimit: payload.clientDailyLimit,
         },
       ])
     } catch (sendError) {
@@ -110,11 +104,8 @@ export default function AiModelTester({ farms }: { farms: FarmOption[] }) {
           </h2>
           <p className="mt-1 max-w-3xl text-sm text-gray-600">
             Usa el contexto real de la granja y la configuración guardada de proveedor principal y
-            fallbacks. La prueba no consume el cupo diario de ningún usuario.
-          </p>
-          <p className="mt-2 text-xs font-semibold text-emerald-700">
-            Límite del cliente: {clientDailyLimit ?? 3} consultas al día · esta prueba no consume
-            cupo
+            fallbacks. Esta prueba no descuenta saldo de ningún usuario. Configura el presupuesto
+            mensual de cada plan en Precios.
           </p>
         </div>
         {messages.length > 0 && (
