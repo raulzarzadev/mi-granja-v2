@@ -11,6 +11,8 @@ Estado: **catálogo tipado y ejecutor de propuestas implementados; validación i
 
 ## Primera versión operativa
 
+En el alta manual de animales, «Nuevo» y «Parto» comparten la hoja inferior en móvil. Cambiar de pestaña mantiene el mismo diálogo y no ejecuta ningún movimiento.
+
 | Intención | Consulta o datos necesarios | Revisión y ejecución existentes | Efecto esperado |
 | --- | --- | --- | --- |
 | Alta de animal, modo Nuevo | Número o sugerencia del sistema, especie, género, nacimiento estimado/real y etapa compatible; estado y datos opcionales del formulario | `SimpleAnimalForm` dentro de `ModalAnimalForm`; alta en `useAnimalCRUD.create`; `createAnimalRegistrationRecord` | Animal y registro de alta; mismas validaciones de identidad, edad y relaciones que en alta manual |

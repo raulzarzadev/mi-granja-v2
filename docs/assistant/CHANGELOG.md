@@ -2,10 +2,14 @@
 title: Decisiones del asistente operativo
 description: Registro de cambios de estrategia y su estado de implementación.
 audience: llm+human
-last_updated: 2026-11-16
+last_updated: 2026-12-19
 ---
 
 # Historial de decisiones
+
+## 2026-12-19 — Modales compartidos
+
+El editor de propuestas y el alta de animales usan la misma hoja inferior en móvil y el diálogo centrado en escritorio. El cambio de presentación conserva los campos, las validaciones y las acciones habilitadas.
 
 ## 2026-12-15 — Partos múltiples en el alta de animales
 

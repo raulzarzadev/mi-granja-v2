@@ -7,6 +7,7 @@ import SimpleAnimalForm from '@/components/SimpleAnimalForm'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
 import { useModal } from '@/hooks/useModal'
 import { Animal } from '@/types/animals'
+import AnimalFormActions from './AnimalFormActions'
 import BirthRegistration from './BirthRegistration'
 import SegmentedControl from './inputs/SegmentedControl'
 
@@ -108,33 +109,21 @@ const ModalAnimalForm: React.FC<ModalAnimalFormProps> = ({
           if (!savingBirth) closeModal()
         }}
         showCloseButton={!savingBirth}
-        mobileSheet={birthMode}
         footer={
           birthMode ? (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={closeModal}
-                disabled={savingBirth}
-                className="min-h-12 cursor-pointer rounded-xl border border-gray-300 px-4 font-medium hover:bg-gray-50 disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                form={formId}
-                disabled={savingBirth || !count}
-                className="min-h-12 flex-1 cursor-pointer rounded-xl bg-green-700 px-3 font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {savingBirth
-                  ? 'Guardando…'
-                  : count === 1
-                    ? 'Registrar 1 cría'
-                    : count
-                      ? `Registrar ${count} crías`
-                      : 'Registrar crías'}
-              </button>
-            </div>
+            <AnimalFormActions
+              formId={formId}
+              onCancel={closeModal}
+              isLoading={savingBirth}
+              disabled={!count}
+              label={
+                count === 1
+                  ? 'Registrar 1 cría'
+                  : count
+                    ? `Registrar ${count} crías`
+                    : 'Registrar crías'
+              }
+            />
           ) : undefined
         }
         title={mode === 'create' ? 'Registrar Nuevo Animal' : 'Editar Animal'}

@@ -1,7 +1,7 @@
 'use client'
 
 import { toDate } from 'date-fns'
-import React, { useMemo } from 'react'
+import React, { useId, useMemo } from 'react'
 import { Controller, UseFormReturn } from 'react-hook-form'
 import { z } from 'zod'
 import { useZodForm } from '@/hooks/useZodForm'
@@ -18,6 +18,7 @@ import {
   breeding_animal_status,
   POST_WEAN_STAGES,
 } from '@/types/animals'
+import AnimalFormActions from './AnimalFormActions'
 import { DatePickerButtons } from './buttons/date-picker-buttons'
 import { Form } from './forms/Form'
 import { TextField } from './forms/TextField'
@@ -222,6 +223,7 @@ const AnimalForm: React.FC<AnimalFormProps> = ({
   isLoading = false,
   existingAnimals = [],
 }) => {
+  const formId = useId()
   const defaultValues = useMemo<FormSchema>(() => {
     return {
       animalNumber: initialData?.animalNumber ?? '',
@@ -385,7 +387,7 @@ const AnimalForm: React.FC<AnimalFormProps> = ({
   const selectedType = form.watch('type')
   const selectedGender = form.watch('gender')
   return (
-    <Form form={form} onSubmit={handleSubmit} className="space-y-4">
+    <Form id={formId} form={form} onSubmit={handleSubmit} className="space-y-4">
       {/* Especie */}
       <InputRadioCards
         label="Especie *"
@@ -590,23 +592,12 @@ const AnimalForm: React.FC<AnimalFormProps> = ({
         </div>
       )}
 
-      <div className="flex space-x-3 pt-4">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex-1 px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 transition-colors"
-          disabled={isLoading}
-        >
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          className="flex-1 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
-          disabled={isLoading}
-        >
-          {isLoading ? 'Guardando...' : initialData ? 'Actualizar' : 'Registrar'}
-        </button>
-      </div>
+      <AnimalFormActions
+        formId={formId}
+        onCancel={onCancel}
+        isLoading={isLoading}
+        label={initialData ? 'Actualizar' : 'Registrar'}
+      />
     </Form>
   )
 }

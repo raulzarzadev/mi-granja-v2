@@ -2,7 +2,7 @@
 
 import { intervalToDuration } from 'date-fns'
 import Image from 'next/image'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
@@ -27,6 +27,7 @@ import {
   animals_types,
   animals_types_labels,
 } from '@/types/animals'
+import AnimalFormActions from './AnimalFormActions'
 import { DatePickerButtons } from './buttons/date-picker-buttons'
 import { Form } from './forms/Form'
 import { TextField } from './forms/TextField'
@@ -189,6 +190,7 @@ export default function SimpleAnimalForm({
   isLoading = false,
   existingAnimals = [],
 }: SimpleAnimalFormProps) {
+  const formId = useId()
   const suggestedAnimalNumber = useMemo(() => {
     if (initialData?.animalNumber?.trim()) return initialData.animalNumber.trim()
     const used = new Set(
@@ -456,7 +458,7 @@ export default function SimpleAnimalForm({
   const errorEntries = Object.entries(form.formState.errors)
 
   return (
-    <Form form={form} onSubmit={handleSubmit} className="space-y-6">
+    <Form id={formId} form={form} onSubmit={handleSubmit} className="space-y-6">
       <section aria-labelledby="animal-essential-data" className="space-y-5">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-green-700">
@@ -975,29 +977,12 @@ export default function SimpleAnimalForm({
         </div>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-6 flex gap-3 border-t border-slate-200 bg-white/95 px-6 pb-1 pt-4 backdrop-blur sm:static sm:mx-0 sm:px-0">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isBusy}
-          className="min-h-12 flex-1 rounded-xl border border-slate-300 bg-white px-4 font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 disabled:opacity-50"
-        >
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          disabled={isBusy}
-          className="min-h-12 flex-[1.4] rounded-xl bg-green-700 px-4 font-bold text-white hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
-        >
-          {isBusy
-            ? 'Guardando...'
-            : isMotherForm
-              ? 'Crear madre'
-              : initialData
-                ? 'Guardar cambios'
-                : 'Registrar animal'}
-        </button>
-      </div>
+      <AnimalFormActions
+        formId={formId}
+        onCancel={onCancel}
+        isLoading={isBusy}
+        label={isMotherForm ? 'Crear madre' : initialData ? 'Guardar cambios' : 'Registrar animal'}
+      />
     </Form>
   )
 }

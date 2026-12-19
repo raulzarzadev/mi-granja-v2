@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
+import AnimalFormActions from '@/components/AnimalFormActions'
 import { Modal } from '@/components/Modal'
 
 describe('Modal', () => {
@@ -89,5 +90,90 @@ describe('Modal', () => {
     expect(document.body.style.overflow).toBe('hidden')
     unmount()
     expect(document.body.style.overflow).toBe('')
+  })
+
+  it('abre como hoja, mantiene las acciones fuera del scroll y devuelve el foco al cerrar', () => {
+    function Example() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          <Modal
+            isOpen={open}
+            onClose={() => setOpen(false)}
+            title="Alta"
+            footer={<button>Guardar</button>}
+          >
+            <input aria-label="Número" />
+          </Modal>
+        </>
+      )
+    }
+    render(<Example />)
+    const trigger = screen.getByText('Abrir')
+    trigger.focus()
+    fireEvent.click(trigger)
+    const field = screen.getByLabelText('Número')
+    expect(field.parentElement).toHaveClass('overflow-y-auto')
+    expect(field.parentElement).not.toContainElement(screen.getByText('Guardar'))
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement)
+    fireEvent.click(screen.getByLabelText('Cerrar modal'))
+    expect(trigger).toHaveFocus()
+  })
+
+  it('solo permite cerrar desde el fondo cuando está habilitado', () => {
+    const close = jest.fn()
+    const { rerender } = render(
+      <Modal isOpen onClose={close} closeOnOverlayClick={false}>
+        Contenido
+      </Modal>,
+    )
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(close).not.toHaveBeenCalled()
+    rerender(
+      <Modal isOpen onClose={close}>
+        Contenido
+      </Modal>,
+    )
+    fireEvent.click(screen.getByText('Contenido'))
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('envía el formulario desde el pie y no duplica las acciones al cambiar de pestaña', () => {
+    const submit = jest.fn()
+    function Example({ birth }: { birth: boolean }) {
+      return (
+        <Modal
+          isOpen
+          onClose={jest.fn()}
+          footer={
+            birth ? (
+              <AnimalFormActions formId="birth" label="Registrar crías" onCancel={jest.fn()} />
+            ) : null
+          }
+        >
+          <form
+            hidden={birth}
+            id="animal"
+            onSubmit={(event) => {
+              event.preventDefault()
+              submit()
+            }}
+          >
+            <AnimalFormActions formId="animal" label="Registrar animal" onCancel={jest.fn()} />
+          </form>
+        </Modal>
+      )
+    }
+    const { rerender } = render(<Example birth={false} />)
+    const save = screen.getByText('Registrar animal')
+    expect(save.closest('form')).toBeNull()
+    fireEvent.click(save)
+    expect(submit).toHaveBeenCalledTimes(1)
+    rerender(<Example birth />)
+    expect(screen.getByText('Registrar animal')).not.toBeVisible()
+    expect(screen.getByText('Registrar crías')).toBeVisible()
   })
 })
