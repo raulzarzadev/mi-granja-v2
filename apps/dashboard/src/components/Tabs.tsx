@@ -65,6 +65,7 @@ type TabsProps = {
   trailingAction?: ReactNode
   /** Oculta la barra visual manteniendo el desplazamiento horizontal */
   hideScrollbar?: boolean
+  compact?: boolean
   /** Nombre accesible del selector que sustituye las pestañas en móvil. */
   mobileGridLabel?: string
   /** Muestra todas las secciones y sincroniza el tab activo con el scroll vertical */
@@ -134,7 +135,7 @@ const bottomNavigationStyles = `
           [data-dashboard-search] {
             position: fixed;
             inset-inline: var(--assistant-layout-width, 0px) 0;
-            bottom: max(var(--bottom-nav-height), calc(100% - var(--fixed-bottom-edge, 100%)));
+            bottom: var(--bottom-nav-height);
             z-index: 39;
             background: white;
             display: flex;
@@ -142,6 +143,14 @@ const bottomNavigationStyles = `
             margin: 0;
             border-radius: 0;
             box-shadow: 0 -3px 12px rgb(0 0 0 / 0.06);
+          }
+
+          [data-bottom-navigation]:has([data-dashboard-search][data-keyboard-open]) > .tabs-scrollbar-shell {
+            display: none;
+          }
+
+          [data-dashboard-search][data-keyboard-open] {
+            bottom: max(0px, calc(100% - var(--fixed-bottom-edge)));
           }
 
           [data-dashboard-search] > :first-child {
@@ -257,6 +266,7 @@ const Tabs: React.FC<TabsProps> = ({
   persistState = true,
   trailingAction,
   hideScrollbar = false,
+  compact = false,
   mobileGridLabel,
   scrollSpy = false,
   scrollSpyOffset = 160,
@@ -656,11 +666,15 @@ const Tabs: React.FC<TabsProps> = ({
             ref={tabListRef}
             role="tablist"
             aria-label="Secciones"
-            className={`flex gap-2 overflow-x-auto pb-1 pt-1 ${sidebarOnDesktop ? '@[1100px]/dashboard:flex-col @[1100px]/dashboard:gap-0.5 @[1100px]/dashboard:overflow-visible @[1100px]/dashboard:p-0' : '@[1100px]/dashboard:gap-1.5 @[1100px]/dashboard:py-0.5'} ${
-              hideScrollbar
-                ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-                : 'tabs-scrollbar'
-            } tabs-scrollbar-native-hidden`}
+            className={
+              compact
+                ? 'flex rounded-xl bg-slate-100 p-1'
+                : `flex gap-2 overflow-x-auto pb-1 pt-1 ${sidebarOnDesktop ? '@[1100px]/dashboard:flex-col @[1100px]/dashboard:gap-0.5 @[1100px]/dashboard:overflow-visible @[1100px]/dashboard:p-0' : '@[1100px]/dashboard:gap-1.5 @[1100px]/dashboard:py-0.5'} ${
+                    hideScrollbar
+                      ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+                      : 'tabs-scrollbar'
+                  } tabs-scrollbar-native-hidden`
+            }
             onKeyDown={handleKey}
           >
             {tabs.map((tab, index) => {
@@ -700,11 +714,15 @@ const Tabs: React.FC<TabsProps> = ({
                       }
                       changeActiveTab(index, scrollSpy)
                     }}
-                    className={`group relative flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium outline-none transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-green-600 text-white border-green-600 shadow-sm'
-                        : `bg-white/70 text-gray-600 border-gray-200 hover:bg-gray-100 hover:border-gray-300 hover:shadow-sm ${sb('@[1100px]/dashboard:border-transparent @[1100px]/dashboard:bg-transparent @[1100px]/dashboard:hover:shadow-none')}`
-                    } ${sidebarOnDesktop ? '@[1100px]/dashboard:w-full @[1100px]/dashboard:rounded-xl @[1100px]/dashboard:justify-between @[1100px]/dashboard:px-3 @[1100px]/dashboard:py-0' : '@[1100px]/dashboard:min-h-8 @[1100px]/dashboard:gap-1.5 @[1100px]/dashboard:px-3 @[1100px]/dashboard:py-1 @[1100px]/dashboard:text-xs'} focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-1`}
+                    className={
+                      compact
+                        ? `flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg text-xs font-semibold focus-visible:outline-green-700 sm:text-sm ${isActive ? 'bg-white text-green-800 shadow-sm' : 'text-slate-600 hover:text-green-800'}`
+                        : `group relative flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium outline-none transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-green-600 text-white border-green-600 shadow-sm'
+                              : `bg-white/70 text-gray-600 border-gray-200 hover:bg-gray-100 hover:border-gray-300 hover:shadow-sm ${sb('@[1100px]/dashboard:border-transparent @[1100px]/dashboard:bg-transparent @[1100px]/dashboard:hover:shadow-none')}`
+                          } ${sidebarOnDesktop ? '@[1100px]/dashboard:w-full @[1100px]/dashboard:rounded-xl @[1100px]/dashboard:justify-between @[1100px]/dashboard:px-3 @[1100px]/dashboard:py-0' : '@[1100px]/dashboard:min-h-8 @[1100px]/dashboard:gap-1.5 @[1100px]/dashboard:px-3 @[1100px]/dashboard:py-1 @[1100px]/dashboard:text-xs'} focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-1`
+                    }
                   >
                     {bottomOnMobile && tab.mobileLabel ? (
                       <>
@@ -740,7 +758,7 @@ const Tabs: React.FC<TabsProps> = ({
                         {tab.badgeCount}
                       </span>
                     )}
-                    {isActive && (
+                    {isActive && !compact && (
                       <span
                         className={`${bottomOnMobile ? 'bottom-tab-ring' : ''} absolute inset-0 rounded-full ring-2 ring-green-500/40 pointer-events-none ${sb('@[1100px]/dashboard:hidden')}`}
                       />

@@ -7,6 +7,18 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-20 — Ficha del animal
+
+La información, la genética y los registros se consultan por separado. La guía usa la etapa efectiva del encabezado y se despliega bajo los datos del animal. Se omiten campos opcionales vacíos y el aviso de empadres fallidos cuando no hay ninguno.
+
+## 2026-12-20 — Etapas con animales
+
+El selector de Etapas oculta las opciones con cero animales. Cuando ninguna tiene resultados, muestra un aviso y mantiene accesible el buscador.
+
+## 2026-12-20 — Buscador con teclado móvil
+
+El buscador solicita al navegador desactivar el autocompletado y la corrección automática. La navegación inferior se oculta durante la búsqueda con teclado en pantalla y vuelve al recuperar la altura visible, incluso si el campo sigue enfocado.
+
 ## 2026-12-20 — Selección de participantes del empadre
 
 La monta admite seleccionar primero las hembras. Se conserva la selección al cambiar el macho y se comprueba la especie antes de guardar.

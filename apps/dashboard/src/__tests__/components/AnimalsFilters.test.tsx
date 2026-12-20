@@ -75,7 +75,8 @@ it('mantiene la búsqueda al cerrar el teclado con Buscar', () => {
     )
   }
   render(<Example />)
-  const input = screen.getByRole('textbox', { name: /Buscar animal/ })
+  const input = screen.getByRole('searchbox', { name: /Buscar animal/ })
+  expect(input).toHaveAttribute('autocomplete', 'off')
   expect(input).toHaveAttribute('enterkeyhint', 'search')
   act(() => input.focus())
   expect(input).toHaveFocus()

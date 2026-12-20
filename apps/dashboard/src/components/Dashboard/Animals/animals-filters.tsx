@@ -287,12 +287,11 @@ export const AnimalsFilters = ({
 
   return (
     <DashboardSearchBar
-      type="text"
       placeholder="Buscar animal"
       label="Buscar animal por número, nombre o notas"
       value={filters.search}
       onChange={(search) => setFilters((prev) => ({ ...prev, search }))}
-      className="bg-white rounded-lg shadow mb-4 sm:[&>div:first-child]:px-4 sm:[&>div:first-child]:py-3"
+      className="bg-white rounded-lg shadow mb-4 [&_input::-webkit-search-cancel-button]:hidden sm:[&>div:first-child]:px-4 sm:[&>div:first-child]:py-3"
       filters={
         showFilters && (
           <div className="animal-filter-options px-4 py-2 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">

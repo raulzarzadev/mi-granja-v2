@@ -56,7 +56,11 @@ const ModalAnimalDetails: React.FC<ModalAnimalDetailsProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={closeModal}
-        title="Detalles del animal"
+        title={
+          <span className="max-sm:sr-only sm:text-sm sm:font-semibold sm:text-slate-500">
+            Detalles del animal
+          </span>
+        }
         size="xl"
         contentClassName="!p-0"
       >

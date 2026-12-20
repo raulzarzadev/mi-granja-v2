@@ -244,7 +244,8 @@ export default function AnimalPhotos({ animal }: { animal: Animal }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-green-700 hover:bg-green-50"
+        title="Fotos del animal"
+        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-1 text-sm font-medium text-green-800 hover:bg-green-50 sm:px-3"
       >
         {urls[0] ? (
           <Image
@@ -268,7 +269,9 @@ export default function AnimalPhotos({ animal }: { animal: Animal }) {
             <circle cx="12" cy="13" r="4" />
           </svg>
         )}
-        {urls.length ? `Fotos (${urls.length})` : 'Fotos del animal'}
+        <span className="max-sm:sr-only">
+          {urls.length ? `Fotos (${urls.length})` : 'Fotos del animal'}
+        </span>
       </button>
       {open && <PhotoEditor animal={animal} onClose={() => setOpen(false)} />}
     </>

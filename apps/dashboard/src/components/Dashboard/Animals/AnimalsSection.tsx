@@ -603,9 +603,9 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
   // ========================
   // SUB-TABS DE ETAPAS
   // ========================
-  const etapaLabel = (key: AnimalStageKey, count: number) => {
+  const etapa = (key: AnimalStageKey, count: number) => {
     const cfg = animal_stage_config[key]
-    return `${cfg.icon} ${cfg.label} (${count})`
+    return { label: `${cfg.icon} ${cfg.label}`, count }
   }
 
   const animalColumns = useMemo(() => buildAnimalColumns(), [])
@@ -636,7 +636,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
 
   const etapasTabs = [
     {
-      label: etapaLabel('cria', allCrias.length),
+      ...etapa('cria', allCrias.length),
       description: 'Recién nacidos, en espera de destete.',
       content: (
         <TabStageCrias
@@ -648,7 +648,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       ),
     },
     {
-      label: etapaLabel('juvenil', juvenilAnimals.length),
+      ...etapa('juvenil', juvenilAnimals.length),
       description:
         'Ya destetados y en crecimiento, antes de reproducción. Frecuentemente son hembras o prospectos de sementales machos.',
       content: (
@@ -660,7 +660,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       ),
     },
     {
-      label: etapaLabel('engorda', engordaAnimals.length),
+      ...etapa('engorda', engordaAnimals.length),
       description:
         'En alimentación para ganar peso antes de la venta. Frecuentemente, machos y hembras no aptos para reproducción.',
       content: (
@@ -672,7 +672,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       ),
     },
     {
-      label: etapaLabel('reproductor', reproductorAnimals.length),
+      ...etapa('reproductor', reproductorAnimals.length),
       description: 'Aptos para reproducción como sementales o hembras reproductoras.',
       content: (
         <TabStageRepro
@@ -683,13 +683,13 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       ),
     },
     {
-      label: etapaLabel('empadre', empadreFemalesCount),
+      ...etapa('empadre', empadreFemalesCount),
       badgeCount: empadresCount,
       description: 'Hembras y machos en proceso de empadre, en espera de confirmar gestación.',
       content: empadresContent,
     },
     {
-      label: etapaLabel('embarazos', pregnantFemales.length),
+      ...etapa('embarazos', pregnantFemales.length),
       description: 'Hembras con gestación confirmada, en espera de parto.',
       content: (
         <TabStagePregnant
@@ -710,7 +710,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       ),
     },
     {
-      label: etapaLabel('crias_lactantes', noursingMothersRows.length),
+      ...etapa('crias_lactantes', noursingMothersRows.length),
       description: 'Madres con lactancia activa; el destete y el ordeño se registran aquí.',
       content: (
         <TabStageNoursingMothers
@@ -721,7 +721,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       ),
     },
     {
-      label: etapaLabel('descarte', descarteAnimals.length),
+      ...etapa('descarte', descarteAnimals.length),
       description: 'Fuera del ciclo productivo por edad, salud o bajo rendimiento.',
       content: (
         <TabStageDescarte
@@ -732,7 +732,8 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       ),
     },
     {
-      label: `❓ Perdidos (${perdidoAnimals.length})`,
+      label: '❓ Perdidos',
+      count: perdidoAnimals.length,
       description: 'Animales reportados como perdidos, pendientes de localizar o recuperar.',
       content: <TabStagePerdidos animals={perdidoAnimals} onChangeStage={openChangeStage} />,
     },

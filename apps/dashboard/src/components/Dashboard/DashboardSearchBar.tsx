@@ -1,14 +1,13 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
-import { useFixedViewport } from '@/hooks/useFixedViewport'
+import { type CSSProperties, type ReactNode, useState } from 'react'
+import { useViewportBounds } from '@/hooks/useFixedViewport'
 
 interface DashboardSearchBarProps {
   label: string
   placeholder: string
   value: string
   onChange: (value: string) => void
-  type?: 'text' | 'search'
   className?: string
   children: ReactNode
   filters?: ReactNode
@@ -19,24 +18,45 @@ export default function DashboardSearchBar({
   placeholder,
   value,
   onChange,
-  type = 'search',
   className,
   children,
   filters,
 }: DashboardSearchBarProps) {
-  const [focused, setFocused] = useState(false)
-  const viewport = useFixedViewport(focused)
+  const [beforeFocus, setBeforeFocus] = useState<{ height: number; width: number } | null>(null)
+  const viewport = useViewportBounds(Boolean(beforeFocus))
+  // Android puede redimensionar la ventana completa y cerrar el teclado sin perder el foco.
+  // Ignorar cambios pequeños de la barra del navegador y descartar la medida al girar.
+  const keyboardOpen =
+    beforeFocus &&
+    viewport &&
+    Math.max(window.innerHeight, beforeFocus.width === window.innerWidth ? beforeFocus.height : 0) -
+      viewport.height >
+      100
 
   return (
-    <div data-dashboard-search style={focused ? viewport : undefined} className={className}>
+    <div
+      data-dashboard-search
+      data-keyboard-open={keyboardOpen || undefined}
+      style={
+        keyboardOpen
+          ? ({ '--fixed-bottom-edge': `${viewport.top + viewport.height}px` } as CSSProperties)
+          : undefined
+      }
+      className={className}
+    >
       <div className="flex items-center gap-2">
         <input
-          type={type}
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           aria-label={label}
           placeholder={placeholder}
           enterKeyHint="search"
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => setBeforeFocus({ height: window.innerHeight, width: window.innerWidth })}
+          onBlur={() => setBeforeFocus(null)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur()
           }}

@@ -4,20 +4,23 @@ import { type CSSProperties, useEffect, useState } from 'react'
 
 // Mobile browsers can keep a layout viewport larger than the visible area.
 // Anchor navigation and floating actions to the visible viewport instead.
-export function useFixedViewport(enabled = true): CSSProperties {
-  const [bounds, setBounds] = useState<CSSProperties>({})
+export function useViewportBounds(enabled = true) {
+  const [bounds, setBounds] = useState<{
+    top: number
+    left: number
+    height: number
+    width: number
+  } | null>(null)
   useEffect(() => {
     if (!enabled) return
     const viewport = window.visualViewport
     const update = () => {
-      if (!viewport) return
       setBounds({
-        '--fixed-top-inset': `${viewport.offsetTop}px`,
-        '--fixed-visible-height': `${viewport.height}px`,
-        '--fixed-bottom-edge': `${viewport.offsetTop + viewport.height}px`,
-        '--fixed-left-inset': `${viewport.offsetLeft}px`,
-        '--fixed-visible-width': `${viewport.width}px`,
-      } as CSSProperties)
+        top: viewport?.offsetTop ?? 0,
+        left: viewport?.offsetLeft ?? 0,
+        height: viewport?.height ?? window.innerHeight,
+        width: viewport?.width ?? window.innerWidth,
+      })
     }
     update()
     window.addEventListener('resize', update)
@@ -30,4 +33,16 @@ export function useFixedViewport(enabled = true): CSSProperties {
     }
   }, [enabled])
   return bounds
+}
+
+export function useFixedViewport(enabled = true): CSSProperties {
+  const bounds = useViewportBounds(enabled)
+  if (!bounds) return {}
+  return {
+    '--fixed-top-inset': `${bounds.top}px`,
+    '--fixed-visible-height': `${bounds.height}px`,
+    '--fixed-bottom-edge': `${bounds.top + bounds.height}px`,
+    '--fixed-left-inset': `${bounds.left}px`,
+    '--fixed-visible-width': `${bounds.width}px`,
+  } as CSSProperties
 }

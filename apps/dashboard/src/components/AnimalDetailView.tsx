@@ -21,13 +21,15 @@ import { formatDate, fromNow, toDate } from '@/lib/dates'
 import {
   Animal,
   animal_gender_config,
+  animal_icon,
+  animal_stage_config,
   animal_stage_descriptions,
+  animal_status_colors,
+  animal_status_labels,
   animals_types_labels,
 } from '@/types/animals'
-import AnimalTag from './AnimalTag'
 import Button from './buttons/Button'
 import ButtonConfirm from './buttons/ButtonConfirm'
-import { Icon } from './Icon/icon'
 import { AnimalInbreeding } from './InbreedingIndex'
 import { Modal } from './Modal'
 import ModalAnimalDischarge from './ModalAnimalDischarge'
@@ -74,17 +76,14 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
   const [isUpdatingArea, setIsUpdatingArea] = useState(false)
   const [areaError, setAreaError] = useState<string | null>(null)
 
-  const getMother = () => findAnimalByRef(allAnimals, animal.motherId) || null
-  const getFather = () => findAnimalByRef(allAnimals, animal.fatherId) || null
-
   const breedings = useSelector((state: RootState) => state.breeding.breedingRecords)
   const currentFarm = useSelector((state: RootState) => state.farm.currentFarm)
   const lastWeight = getLastWeight(animal)
-  const mother = getMother()
-  const father = getFather()
-  const stageDesc = animal_stage_descriptions[animal.stage]
-  const speciesInfo = stageDesc?.speciesInfo?.[animal.type]
   const effectiveStage = animal.computedStage ?? computeAnimalStage(animal)
+  const stage = animal_stage_config[effectiveStage]
+  const stageDesc =
+    effectiveStage === animal.stage ? animal_stage_descriptions[animal.stage] : undefined
+  const speciesInfo = stageDesc?.speciesInfo?.[animal.type]
   const nextSteps = animal_stage_next_steps[effectiveStage]?.({
     animal,
     breedings,
@@ -135,7 +134,7 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
       return (
         <>
           {animalAge(animal, { format: 'long', endDate: toDate(animal.statusAt as any) })}
-          <span className="ml-1 text-xs text-gray-400">(al morir)</span>
+          <span className="ml-1 text-xs text-slate-500">(al morir)</span>
         </>
       )
     }
@@ -143,7 +142,7 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
       return (
         <>
           {animalAge(animal, { format: 'long', endDate: toDate(animal.statusAt as any) })}
-          <span className="ml-1 text-xs text-gray-400">(al vender)</span>
+          <span className="ml-1 text-xs text-slate-500">(al vender)</span>
         </>
       )
     }
@@ -152,98 +151,45 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
 
   const tabs = [
     {
-      label: '📋 Información',
+      label: 'Información',
       content: (
-        <div className="space-y-5 pt-4">
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-            {/* Stage description */}
-            {stageDesc && (
-              <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
-                <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-800">
-                  Etapa actual
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-slate-700">{stageDesc.description}</p>
-                {speciesInfo && (
-                  <p className="mt-1 text-xs leading-5 text-slate-500">{speciesInfo}</p>
-                )}
-              </section>
-            )}
-
-            {/* Siguientes pasos */}
-            {nextSteps && nextSteps.length > 0 && (
-              <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
-                <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-blue-800">
-                  Siguientes pasos
-                </h3>
-                <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                  {nextSteps.map((step) => (
-                    <li key={step.text} className="flex gap-2 text-sm leading-5 text-slate-700">
-                      <span aria-hidden="true" className="mt-0.5 shrink-0 text-blue-700">
-                        •
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <span>{step.text}</span>
-                        {step.detail && (
-                          <span className="mt-0.5 block text-xs text-blue-800">{step.detail}</span>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-
-          {/* Datos section */}
-          <section
-            aria-labelledby="datos-heading"
-            className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
-          >
-            <h3 id="datos-heading" className="text-sm font-bold text-slate-900">
-              Datos del animal
-            </h3>
-            <dl className="mt-4 grid grid-cols-1 gap-x-5 gap-y-4 min-[420px]:grid-cols-2 sm:grid-cols-3">
-              <InfoCell label="Especie" value={animals_types_labels[animal.type]} />
-              <InfoCell
-                label="Género"
-                value={
-                  <span
-                    className={`inline-flex items-center gap-1 ${animal_gender_config[animal.gender].color}`}
-                  >
-                    <Icon icon={animal_gender_config[animal.gender].iconName as any} size={4} />
-                    {animal_gender_config[animal.gender].label}
-                  </span>
-                }
-              />
-              {animal.gender === 'macho' && animal.isBreedingMale && (
-                <InfoCell label="Función reproductiva" value="Semental" />
-              )}
+        <div className="space-y-4 py-4">
+          <section aria-label="Datos del animal">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
               <InfoCell label="Edad" value={getAgeLabel()} />
               <InfoCell
-                label="Nacimiento"
-                value={animal.birthDate ? formatDate(animal.birthDate) : '—'}
-              />
-              <InfoCell label="Raza" value={animal.breed || '—'} />
-              <InfoCell
-                label="Peso actual"
+                label="Último peso"
                 value={
                   lastWeight ? (
                     <>
                       {lastWeight.kg.toFixed(1)} kg
-                      <span className="ml-1 text-xs text-gray-400">
+                      <span className="ml-1 text-xs text-slate-500">
                         ({fromNow(lastWeight.date)})
                       </span>
                     </>
                   ) : (
-                    '—'
+                    <span className="font-normal text-slate-500">Sin registro</span>
                   )
                 }
               />
+              {animal.birthDate && (
+                <InfoCell label="Nacimiento" value={formatDate(animal.birthDate)} />
+              )}
+              {animal.breed && <InfoCell label="Raza" value={animal.breed} />}
+              {animal.birthedAt && (
+                <InfoCell label="Último parto" value={formatDate(animal.birthedAt)} />
+              )}
+              {animal.pregnantAt && (
+                <InfoCell label="Gestación confirmada" value={formatDate(animal.pregnantAt)} />
+              )}
+              {animal.gender === 'macho' && animal.isBreedingMale && (
+                <InfoCell label="Función" value="Semental" />
+              )}
               {animal.batch && <InfoCell label="Lote" value={animal.batch} />}
             </dl>
 
             {/* Ubicación física */}
-            <div className="mt-5 border-t border-slate-100 pt-4">
+            <div className="mt-4 border-t border-slate-100 pt-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <label
                   htmlFor={`animal-area-${animal.id}`}
@@ -260,20 +206,32 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
                   )}
                 </label>
                 <div className="w-full sm:max-w-xs">
-                  <select
-                    id={`animal-area-${animal.id}`}
-                    value={currentArea?.id || ''}
-                    onChange={(event) => handleAreaChange(event.target.value)}
-                    disabled={isUpdatingArea}
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-200 disabled:cursor-wait disabled:bg-slate-100"
-                  >
-                    <option value="">Sin área asignada</option>
-                    {activeAreas.map((area) => (
-                      <option key={area.id} value={area.id}>
-                        {area.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      id={`animal-area-${animal.id}`}
+                      value={currentArea?.id || ''}
+                      onChange={(event) => handleAreaChange(event.target.value)}
+                      disabled={isUpdatingArea}
+                      className="h-11 w-full appearance-none rounded-xl border border-slate-300 bg-white pl-3 pr-9 py-2 text-base text-slate-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-200 disabled:cursor-wait disabled:bg-slate-100"
+                    >
+                      <option value="">Sin área asignada</option>
+                      {activeAreas.map((area) => (
+                        <option key={area.id} value={area.id}>
+                          {area.name}
+                        </option>
+                      ))}
+                    </select>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-500"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    >
+                      <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </div>
                   {animal.currentAreaAssignedAt && currentArea ? (
                     <p className="mt-1 text-xs text-slate-500">
                       Asignado desde {formatDate(animal.currentAreaAssignedAt)}
@@ -289,78 +247,18 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
             </div>
           </section>
 
-          {animal.gender === 'hembra' && (
-            <section
-              aria-labelledby="reproduccion-heading"
-              className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5"
+          {failedBreedings.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFailedBreedingsOpen(true)}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-left text-sm font-medium text-amber-950"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 id="reproduccion-heading" className="text-sm font-bold text-amber-950">
-                    Empadres fallidos
-                  </h3>
-                  <p className="mt-1 text-sm text-amber-900/80">
-                    Ciclos terminados sin gestación confirmada.
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl font-bold tabular-nums text-amber-950">
-                    {failedBreedings.length}
-                  </span>
-                  {failedBreedings.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setFailedBreedingsOpen(true)}
-                      className="min-h-11 rounded-lg px-2 text-sm font-semibold text-amber-800 underline decoration-amber-400 underline-offset-4 transition hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2"
-                    >
-                      Ver detalles
-                    </button>
-                  )}
-                </div>
-              </div>
-            </section>
+              Empadres fallidos ({failedBreedings.length})
+              <span className="text-xs font-semibold underline underline-offset-2">
+                Ver detalles
+              </span>
+            </button>
           )}
-
-          {/* Genealogía section */}
-          <section
-            aria-labelledby="genealogia-heading"
-            className="rounded-2xl bg-slate-50 px-4 py-3"
-          >
-            <h3
-              id="genealogia-heading"
-              className="text-xs font-bold uppercase tracking-wider text-slate-500"
-            >
-              Genealogía
-            </h3>
-            <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 min-[420px]:grid-cols-2">
-              <InfoCell
-                label="Madre"
-                value={
-                  mother ? (
-                    <span className="font-medium text-gray-900">{mother.animalNumber}</span>
-                  ) : (
-                    '—'
-                  )
-                }
-              />
-              <InfoCell
-                label="Padre"
-                value={
-                  father ? (
-                    <span className="font-medium text-gray-900">{father.animalNumber}</span>
-                  ) : (
-                    '—'
-                  )
-                }
-              />
-            </dl>
-            <AnimalInbreeding
-              mother={mother}
-              father={father}
-              animals={allAnimals}
-              atBirth={animal.inbreedingPercentAtBirth}
-            />
-          </section>
 
           {/* Estado adicional — vendido */}
           {effectiveStatus === 'vendido' && animal.soldInfo && (
@@ -474,75 +372,107 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
             </section>
           )}
 
-          {/* Notas */}
           {animal.notes && (
-            <section aria-labelledby="notas-heading">
-              <h3
-                id="notas-heading"
-                className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2"
-              >
-                Notas
-              </h3>
-              <div className="rounded-lg bg-gray-50 border border-gray-200 px-4 py-3">
-                <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
-                  {animal.notes}
-                </p>
-              </div>
+            <section className="border-t border-slate-100 pt-3">
+              <h3 className="text-sm font-semibold text-slate-900">Notas</h3>
+              <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                {animal.notes}
+              </p>
             </section>
           )}
-
-          {/* Footer — fechas de registro */}
-          <div className="pt-3 border-t border-gray-100 flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-400">
-            <span>
-              <span className="font-medium text-gray-500">ID:</span>{' '}
-              <span className="font-mono select-all">{animal.id}</span>
-            </span>
-            <span>
-              <span className="font-medium text-gray-500">Registrado:</span>{' '}
-              {formatDate(animal.createdAt, 'dd MMM yy')}
-            </span>
-            <span>
-              <span className="font-medium text-gray-500">Actualizado:</span>{' '}
-              {formatDate(animal.updatedAt)}
-            </span>
-          </div>
+          {effectiveStatus === 'activo' && (stageDesc || !!nextSteps?.length) && (
+            <details className="rounded-xl bg-green-50 px-3 text-sm text-green-950">
+              <summary className="cursor-pointer py-3 font-semibold">
+                Guía de la etapa · {stage.label}
+              </summary>
+              <div className="space-y-2 pb-3 leading-5">
+                {stageDesc && <p>{stageDesc.description}</p>}
+                {speciesInfo && <p className="text-xs">{speciesInfo}</p>}
+                {!!nextSteps?.length && (
+                  <ul className="list-disc space-y-1 pl-4">
+                    {nextSteps.map((step) => (
+                      <li key={step.text}>
+                        {step.text}
+                        {step.detail && (
+                          <span className="block text-xs text-green-800">{step.detail}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </details>
+          )}
+          <details className="border-t border-slate-100 text-sm text-slate-600">
+            <summary className="cursor-pointer py-3 font-medium">Datos de registro</summary>
+            <dl className="grid grid-cols-2 gap-3">
+              <InfoCell label="Registrado" value={formatDate(animal.createdAt)} />
+              <InfoCell label="Actualizado" value={formatDate(animal.updatedAt)} />
+              <div className="col-span-full">
+                <InfoCell
+                  label="ID"
+                  value={<span className="select-all font-mono text-xs">{animal.id}</span>}
+                />
+              </div>
+            </dl>
+          </details>
         </div>
       ),
     },
     {
-      label: '🧬 Genética',
+      label: 'Genética',
       content: (
-        <AnimalFamilyTree
-          animal={animal}
-          allAnimals={allAnimals}
-          breedings={breedings}
-          onCurrentAnimal={() => {
-            headerRef.current?.focus({ preventScroll: true })
-            headerRef.current?.scrollIntoView({ block: 'start' })
-          }}
-        />
+        <div className="py-4">
+          <AnimalFamilyTree
+            animal={animal}
+            allAnimals={allAnimals}
+            breedings={breedings}
+            onCurrentAnimal={() => {
+              headerRef.current?.focus({ preventScroll: true })
+              headerRef.current?.scrollIntoView({ block: 'start' })
+            }}
+          />
+          <AnimalInbreeding
+            mother={findAnimalByRef(allAnimals, animal.motherId) ?? null}
+            father={findAnimalByRef(allAnimals, animal.fatherId) ?? null}
+            animals={allAnimals}
+            atBirth={animal.inbreedingPercentAtBirth}
+          />
+        </div>
       ),
     },
     {
-      label: '📋 Registros',
-      content: <AnimalRecordsSection animal={animal} />,
+      label: 'Registros',
+      content: (
+        <div className="pt-4">
+          <AnimalRecordsSection animal={animal} />
+        </div>
+      ),
     },
   ]
 
   return (
-    <div className="h-auto w-full bg-white">
+    <div className="w-full min-w-0 bg-white px-4 [overflow-wrap:anywhere] sm:px-5">
       {/* Header */}
-      <header
-        ref={headerRef}
-        tabIndex={-1}
-        className="border-b border-slate-200 bg-slate-50/60 px-4 py-4 sm:px-5"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 max-w-full [&>span>span]:flex-wrap">
-            <AnimalTag animal={animal} variant="header" />
-            <AnimalPhotos animal={animal} />
+      <header ref={headerRef} tabIndex={-1} className="pb-4 outline-none">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-950">
+              <span aria-hidden="true" className="shrink-0 text-green-800">
+                <EmojiIcon emoji={animal_icon[animal.type]} />
+              </span>
+              <span>
+                {animal.animalNumber}
+                {animal.name && (
+                  <span className="ml-2 text-lg font-medium text-slate-600">{animal.name}</span>
+                )}
+              </span>
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {animals_types_labels[animal.type]} · {animal_gender_config[animal.gender].label}
+            </p>
           </div>
-
+          <AnimalPhotos animal={animal} />
           <div
             ref={actionsRef}
             className="relative shrink-0"
@@ -569,7 +499,7 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
               id={actionsId}
               role="group"
               aria-label="Acciones del animal"
-              className={`${actionsOpen ? 'flex' : 'hidden'} absolute right-0 top-full z-30 mt-1 w-56 flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl [&>button]:!min-h-11 [&>button]:!w-full [&>button]:!justify-start [&>button]:!border-0 [&>button]:!bg-transparent [&>button]:!shadow-none [&>button:hover]:!bg-slate-50`}
+              className={`${actionsOpen ? 'flex' : 'hidden'} absolute right-0 top-full z-30 mt-1 w-56 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl [&>button]:!min-h-11 [&>button]:!w-full [&>button]:!justify-start [&>button]:!border-0 [&>button]:!bg-transparent [&>button]:!shadow-none [&>button:hover]:!bg-slate-50`}
               onClick={(event) => {
                 if (
                   event.currentTarget.contains(event.target as Node) &&
@@ -611,11 +541,22 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
             </div>
           </div>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${stage.color}`}
+          >
+            <EmojiIcon emoji={stage.icon} />
+            {stage.label}
+          </span>
+          <span className={`rounded-full px-2.5 py-1 ${animal_status_colors[effectiveStatus]}`}>
+            {animal_status_labels[effectiveStatus]}
+          </span>
+        </div>
       </header>
 
       {/* Tabs */}
       <div>
-        <Tabs tabs={tabs} tabsId={`animal-detail-${animal.id}`} scrollSpy scrollSpyOffset={160} />
+        <Tabs tabs={tabs} tabsId={`animal-detail-${animal.id}`} compact hideScrollbar />
       </div>
 
       <ModalChangeStage
@@ -678,9 +619,11 @@ interface InfoCellProps {
 }
 
 const InfoCell = ({ label, value, muted }: InfoCellProps) => (
-  <div>
-    <dt className="text-xs text-gray-400 mb-0.5">{label}</dt>
-    <dd className={`text-sm font-medium ${muted ? 'text-gray-700' : 'text-gray-900'}`}>{value}</dd>
+  <div className="min-w-0">
+    <dt className="text-xs text-slate-500 mb-0.5">{label}</dt>
+    <dd className={`text-sm font-semibold ${muted ? 'text-gray-700' : 'text-gray-900'}`}>
+      {value}
+    </dd>
   </div>
 )
 
