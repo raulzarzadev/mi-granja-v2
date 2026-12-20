@@ -108,6 +108,8 @@ export interface Animal {
   isBreedingMale?: boolean
   motherId?: string
   fatherId?: string
+  /** Porcentaje estimado al registrar el parto, antes de correcciones genealógicas posteriores. */
+  inbreedingPercentAtBirth?: number
   batch?: string // Lote al que pertenece el animal
   /** Área física actual dentro de la granja (corral, potrero, establo, etc.). */
   currentAreaId?: string | null

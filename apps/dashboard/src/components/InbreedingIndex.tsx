@@ -2,10 +2,16 @@
 
 import { useId, useRef, useState } from 'react'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
-import { describeInbreeding, type InbreedingEstimate } from '@/lib/inbreeding'
+import {
+  describeInbreeding,
+  describeParentCross,
+  type InbreedingEstimate,
+  type PedigreeConnection,
+} from '@/lib/inbreeding'
 import type { Animal } from '@/types/animals'
 import AnimalTag from './AnimalTag'
 import { Modal } from './Modal'
+import ModalAnimalDetails from './ModalAnimalDetails'
 
 interface PedigreeProps {
   animals: Animal[]
@@ -20,7 +26,7 @@ interface InbreedingIndexProps extends PedigreeProps {
 }
 
 const levels = {
-  0: 'border-transparent bg-transparent text-gray-400',
+  0: 'border-slate-300 bg-white text-slate-600',
   3: 'border-yellow-200 bg-yellow-50 text-yellow-700',
   5: 'border-yellow-400 bg-yellow-100 text-yellow-800',
   7: 'border-orange-400 bg-orange-100 text-orange-800',
@@ -80,7 +86,7 @@ export function InbreedingIndex({ estimate, compact = false, ...pedigree }: Inbr
 
 function ancestorLabel(ancestor: Animal | undefined, female: Animal, male: Animal) {
   if (!ancestor) return 'Antepasado común sin ficha'
-  const label = [ancestor.animalNumber, ancestor.name].filter(Boolean).join(' · ')
+  const label = animalLabel(ancestor)
   if (ancestor.id === male.id) return 'El semental es antepasado de la hembra'
   if (ancestor.id === female.id) return 'La hembra es antepasada del semental'
   const shared = (field: 'fatherId' | 'motherId') =>
@@ -88,6 +94,44 @@ function ancestorLabel(ancestor: Animal | undefined, female: Animal, male: Anima
   if (shared('fatherId')) return `Padre común ${label}`
   if (shared('motherId')) return `Madre común ${label}`
   return `Antepasado común ${label}`
+}
+
+function animalLabel(animal: Animal) {
+  return [animal.animalNumber, animal.name].filter(Boolean).join(' · ')
+}
+
+function relationshipText(
+  { ancestorId, malePath, femalePath }: PedigreeConnection,
+  byId: Map<string, Animal>,
+) {
+  const ancestor = byId.get(ancestorId)
+  if (!ancestor)
+    return 'Ambas genealogías tienen la misma referencia, pero falta la ficha del antepasado común.'
+  const name = animalLabel(ancestor)
+  // Cada camino va del animal al antepasado, sin contar dos veces una rama compartida.
+  const relation = (path: string[]) => {
+    const child = byId.get(path.at(-2)!)
+    const father =
+      child?.fatherId === ancestorId ||
+      (child?.fatherId === ancestor.animalNumber && !byId.has(child.fatherId))
+    const roles = father
+      ? ['padre', 'abuelo', 'bisabuelo', 'tatarabuelo', 'trastatarabuelo']
+      : ['madre', 'abuela', 'bisabuela', 'tatarabuela', 'trastatarabuela']
+    return roles[path.length - 2] ?? 'antepasado'
+  }
+  const male = byId.get(malePath[0])!
+  const female = byId.get(femalePath[0])!
+  if (malePath.length === 1) return `${name} es ${relation(femalePath)} de ${animalLabel(female)}.`
+  if (femalePath.length === 1) return `${name} es ${relation(malePath)} de ${animalLabel(male)}.`
+  if (
+    malePath.length === 2 &&
+    femalePath.length === 2 &&
+    relation(malePath) === relation(femalePath)
+  )
+    return `${male.animalNumber} y ${female.animalNumber} comparten ${relation(malePath)}, ${name}.`
+  if (relation(malePath) === relation(femalePath))
+    return `${name} es ${relation(malePath)} de ambos.`
+  return `${name} es ${relation(malePath)} de ${male.animalNumber} y ${relation(femalePath)} de ${female.animalNumber}.`
 }
 
 function PedigreeDetails({
@@ -98,6 +142,7 @@ function PedigreeDetails({
   onClose,
 }: PedigreeProps & { onClose: () => void }) {
   const byId = new Map(animals.map((a) => [a.id, a]))
+  if (male) byId.set(male.id, male)
   const ids = [...new Set(femaleIds)]
   const females = ids.map((id) => byId.get(id)).filter((a): a is Animal => !!a)
   const related = male
@@ -121,11 +166,7 @@ function PedigreeDetails({
       footer={
         <button
           type="button"
-          autoFocus
           onClick={onClose}
-          onKeyDown={(event) => {
-            if (event.key === 'Tab') event.preventDefault()
-          }}
           className="min-h-11 w-full cursor-pointer rounded-xl bg-green-700 font-medium text-white hover:bg-green-800 focus-visible:ring-2 focus-visible:ring-green-600"
         >
           Cerrar
@@ -139,7 +180,7 @@ function PedigreeDetails({
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              Semental <AnimalTag animal={male} size="md" trailing={male.name} />
+              Semental <ParentTag animal={male} />
             </div>
             {females.length > 0 &&
               (related.length ? (
@@ -152,24 +193,27 @@ function PedigreeDetails({
                     más alto del empadre.
                   </p>
                   <ul className="divide-y divide-gray-200">
-                    {related.map(({ female, index, percentage, ancestors }) => (
-                      <li key={female.id} className="space-y-2 py-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <AnimalTag animal={female} size="md" trailing={female.name} />
-                          <span
-                            className={`rounded-full border px-2.5 py-1 font-semibold tabular-nums ${levels[index as keyof typeof levels]}`}
-                          >
-                            {index}/10 ·{' '}
-                            {percentage.toLocaleString('es-MX', { maximumFractionDigits: 3 })} %
-                          </span>
-                        </div>
-                        <p>
-                          {ancestors
-                            .map((id) => ancestorLabel(byId.get(id), female, male))
-                            .join(' · ')}
-                        </p>
-                      </li>
-                    ))}
+                    {related.map((row) => {
+                      const { female, ancestors } = row
+                      return (
+                        <li key={female.id} className="space-y-2 py-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <ParentTag animal={female} />
+                            <CrossChip
+                              male={male}
+                              cross={row}
+                              animals={animals}
+                              returnLabel="Volver a consanguinidad"
+                            />
+                          </div>
+                          <p>
+                            {ancestors
+                              .map((id) => ancestorLabel(byId.get(id), female, male))
+                              .join(' · ')}
+                          </p>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </>
               ) : (
@@ -184,5 +228,165 @@ function PedigreeDetails({
         )}
       </div>
     </Modal>
+  )
+}
+
+function ParentTag({ animal }: { animal: Animal }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <AnimalTag
+        animal={animal}
+        size="md"
+        trailing={
+          animal.name && (
+            <span className="whitespace-normal [overflow-wrap:anywhere]">{animal.name}</span>
+          )
+        }
+        onClick={() => setOpen(true)}
+      />
+
+      {open && <ModalAnimalDetails animal={animal} isOpen onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function CrossChip({
+  male,
+  cross,
+  animals,
+  returnLabel,
+}: {
+  male: Animal
+  cross: ReturnType<typeof describeInbreeding> & { female: Animal }
+  animals: Animal[]
+  returnLabel: string
+}) {
+  const [open, setOpen] = useState(false)
+  const { female, index, percentage } = cross
+  const byId = open ? new Map(animals.map((a) => [a.id, a])) : new Map<string, Animal>()
+  if (open) byId.set(male.id, male)
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className="inline-flex min-h-11 cursor-pointer items-center rounded-full hover:shadow-sm focus-visible:ring-2 focus-visible:ring-green-700"
+      >
+        <span className="sr-only">
+          Ver parentesco entre {male.animalNumber} y {female.animalNumber}.{' '}
+        </span>
+        <span
+          className={`rounded-full border px-2.5 py-1 font-semibold tabular-nums ${levels[index as keyof typeof levels]}`}
+        >
+          {index}/10 · {percentage.toLocaleString('es-MX', { maximumFractionDigits: 3 })} %
+        </span>
+      </button>
+      {open && (
+        <Modal
+          isOpen
+          title="Detalle del parentesco"
+          size="sm"
+          onClose={() => setOpen(false)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="min-h-11 w-full cursor-pointer rounded-full bg-green-700 font-semibold text-white hover:bg-green-800 focus-visible:ring-2 focus-visible:ring-green-600"
+            >
+              {returnLabel}
+            </button>
+          }
+        >
+          <div className="space-y-3 whitespace-normal text-left text-sm font-normal text-slate-700 [overflow-wrap:anywhere]">
+            <div className="flex flex-wrap gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium">Semental</p>
+                <ParentTag animal={male} />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium">Hembra</p>
+                <ParentTag animal={female} />
+              </div>
+            </div>
+            <p className="text-base font-semibold text-slate-900">
+              Consanguinidad estimada de la cría ·{' '}
+              {cross.percentage.toLocaleString('es-MX', { maximumFractionDigits: 3 })} %
+            </p>
+            {!cross.connections.length && (
+              <p>Sin parentesco conocido en la genealogía registrada.</p>
+            )}
+            <ul className="space-y-2">
+              {cross.connections.map((connection) => (
+                <li
+                  key={JSON.stringify([connection.malePath, connection.femalePath])}
+                  className="space-y-1 rounded-xl bg-slate-50 p-3"
+                >
+                  <p className="font-medium text-slate-900">{relationshipText(connection, byId)}</p>
+                  {[connection.malePath, connection.femalePath]
+                    .filter((path) => path.length > 2)
+                    .map((path) => (
+                      <p key={path[0]}>
+                        {path
+                          .map((id) => (byId.has(id) ? animalLabel(byId.get(id)!) : 'Sin ficha'))
+                          .join(' → ')}
+                      </p>
+                    ))}
+                  {cross.connections.length > 1 && (
+                    <p className="text-slate-600">
+                      Aporte estimado ·{' '}
+                      {connection.percentage.toLocaleString('es-MX', { maximumFractionDigits: 6 })}{' '}
+                      %
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p>
+              El índice {cross.index}/10 resume la consanguinidad estimada a partir de hasta cinco
+              generaciones registradas.
+            </p>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+export function AnimalInbreeding({
+  mother,
+  father,
+  animals,
+  atBirth,
+}: {
+  mother: Animal | null
+  father: Animal | null
+  animals: Animal[]
+  atBirth?: number
+}) {
+  const cross = mother && father && describeParentCross(mother, father, animals)
+  return (
+    <div className="mt-3 border-t border-slate-200 pt-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <span className="font-medium text-slate-700">Consanguinidad estimada</span>
+        {father && cross ? (
+          <CrossChip
+            male={father}
+            cross={cross}
+            animals={animals}
+            returnLabel="Volver a la ficha"
+          />
+        ) : (
+          <span className="text-slate-500">Genealogía insuficiente</span>
+        )}
+      </div>
+      {atBirth != null && (
+        <p className="text-xs text-slate-600">
+          Al registrar el parto · {atBirth.toLocaleString('es-MX', { maximumFractionDigits: 3 })} %
+        </p>
+      )}
+    </div>
   )
 }

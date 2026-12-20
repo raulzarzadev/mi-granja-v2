@@ -29,7 +29,7 @@ Antes de habilitar cada acción, comprobar que las validaciones actuales estén 
 | Acción | Datos específicos | Condiciones para habilitar |
 | --- | --- | --- |
 | Alta en modo Parto / crear madre | Madre activa, fecha y hora comunes, de 1 a 50 crías con ID único, género y estado | Con gestación vigente, guardar un movimiento de parto y actualizar el empadre asociado. Sin gestación, dar de alta todas las crías vinculadas en una transacción. Crear madre es un paso independiente y explícito |
-| Registrar parto | Madre con gestación activa y empadre relacionado si aplica, fecha/hora, crías, sexo, ID, peso y estado | Reutilizar `ModalBirthForm` / `ModalNewRecord`, `useRecordMovements.birth`; crear crías, actualizar madre y empadre, conservar movimiento/reversión |
+| Registrar parto | Madre con gestación activa y empadre relacionado si aplica, fecha/hora, crías, sexo, ID, peso y estado | Reutilizar `ModalBirthForm` / `ModalNewRecord`, `useRecordMovements.birth`; crear crías con el porcentaje de consanguinidad estimado cuando se pueda calcular, actualizar madre y empadre, conservar movimiento/reversión |
 | Peso | Animal, fecha, peso y unidad | `ModalNewRecord`, `useRecordMovements.weight`; normalizar a unidad interna sin inventar valores |
 | Leche | Madre con lactancia elegible, fecha, litros, turno y notas | `ModalNewRecord`, `useRecordMovements.milk`; respetar propósito de lactancia y conservar historial |
 | Sanidad | Animales, fecha, categorías (una o varias) y descripción; tratamiento/costo si los aporta el usuario | `useRecordMovements.health`; registrar lo reportado sin convertirlo en diagnóstico o prescripción |
@@ -446,4 +446,6 @@ En Animales → Estadísticas → Etapas, pulsa Perdidos para ver la lista. Todo
 
 ## 2026-12-15 — Parentesco en empadres
 
-En Empadres, pulsa el índice de consanguinidad para consultar los cruces. En el detalle del empadre, pulsa la etiqueta de un animal para abrir sus detalles.
+En la ficha de la cría, abre Genealogía y pulsa el indicador de consanguinidad para consultar el parentesco actual de los progenitores. El valor «Al registrar el parto» conserva la estimación histórica si está disponible.
+
+En Empadres, pulsa el índice de consanguinidad para consultar los cruces. En Consanguinidad, pulsa la etiqueta del semental o de una hembra para abrir su ficha. Pulsa el índice y porcentaje de una hembra para ver su parentesco con el semental. También puedes abrir ambas fichas desde ese detalle. Al cerrar una ficha vuelves a la vista anterior. En el detalle del empadre, pulsa la etiqueta de un animal para abrir sus detalles.

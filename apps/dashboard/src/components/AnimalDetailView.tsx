@@ -28,6 +28,7 @@ import AnimalTag from './AnimalTag'
 import Button from './buttons/Button'
 import ButtonConfirm from './buttons/ButtonConfirm'
 import { Icon } from './Icon/icon'
+import { AnimalInbreeding } from './InbreedingIndex'
 import { Modal } from './Modal'
 import ModalAnimalDischarge from './ModalAnimalDischarge'
 import ModalChangeStage from './ModalChangeStage'
@@ -352,6 +353,12 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
                 }
               />
             </dl>
+            <AnimalInbreeding
+              mother={mother}
+              father={father}
+              animals={allAnimals}
+              atBirth={animal.inbreedingPercentAtBirth}
+            />
           </section>
 
           {/* Estado adicional — vendido */}

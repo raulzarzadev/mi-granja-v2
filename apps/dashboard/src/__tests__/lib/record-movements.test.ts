@@ -329,6 +329,7 @@ it('parto: crea crías en gramos, limpia gestación y permite restaurar el conju
     offspring: [{ id: 'o', animalNumber: 'c', gender: 'hembra', status: 'vivo', weight: '3.5' }],
   } as BirthRecord
   const record = await movement.birth('birth', form, null)
+  expect(mockDocuments.get('animals/birth-cria-0')).not.toHaveProperty('inbreedingPercentAtBirth')
   expect(mockDocuments.get('animals/birth-cria-0').weight).toBe(3500)
   expect(mockDocuments.get('animals/h').pregnantAt).toBeNull()
   await movement.undo(record)
@@ -496,8 +497,14 @@ it('completar una venta guarda el historial y revertirla lo marca como deshecho'
 })
 
 it('guarda un parto múltiple y revierte madre, empadre y ambas crías como unidad', async () => {
-  animal('h', { birthDate: new Date('2022-01-01T12:00:00'), pregnantAt: date, pregnantBy: 'm' })
-  const movement = api()
+  const mother = animal('h', {
+    birthDate: new Date('2022-01-01T12:00:00'),
+    pregnantAt: date,
+    fatherId: 'P-1',
+  })
+  const father = animal('m', { gender: 'macho', fatherId: 'p' })
+  const grandfather = animal('p', { gender: 'macho', animalNumber: 'P-1' })
+  const movement = api([mother, father, grandfather])
   const breeding = { id: 'r', farmId: 'f', maleId: 'm', femaleBreedingInfo: [{ femaleId: 'h' }] }
   mockDocuments.set('breedingRecords/r', breeding)
   const form: BirthRecord = {
@@ -519,6 +526,9 @@ it('guarda un parto múltiple y revierte madre, empadre y ambas crías como unid
     'twins-cria-0',
     'twins-cria-1',
   ])
+  for (const id of ['twins-cria-0', 'twins-cria-1']) {
+    expect(mockDocuments.get(`animals/${id}`).inbreedingPercentAtBirth).toBe(12.5)
+  }
   expect(mockDocuments.get('animals/twins-cria-1')).toMatchObject({
     motherId: 'h',
     fatherId: 'm',

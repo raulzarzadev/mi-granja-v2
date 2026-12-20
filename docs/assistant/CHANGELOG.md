@@ -7,6 +7,18 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-19 — Consanguinidad de las crías
+
+El movimiento de parto compartido conserva el porcentaje por cría cuando hay datos suficientes. Genealogía muestra la estimación actual y permite consultar el detalle del cruce. Corregir la genealogía conserva el porcentaje original. Sin cambios en los datos que solicita el asistente.
+
+## 2026-12-19 — Detalle del parentesco por cruce
+
+El índice de cada hembra abre un modal con la pareja y las rutas genealógicas usadas en el cálculo. Las fichas siguen disponibles desde ambas vistas. El cambio es de consulta y conserva el cálculo existente.
+
+## 2026-12-19 — Fichas desde Consanguinidad
+
+Las etiquetas del semental y las hembras abren la ficha existente. Al cerrarla se conserva el detalle de consanguinidad y el foco vuelve a la etiqueta.
+
 ## 2026-12-19 — Saldo negativo y recuperación de reservas
 
 Se entrega la consulta que agota o supera el presupuesto y se bloquea la siguiente hasta recuperar saldo positivo. Se distingue un fallo anterior al envío de un costo pendiente. Cada envío renueva la reserva durante cinco minutos. El acumulado calendario incluye el uso de Stripe al pasar a un plan manual.

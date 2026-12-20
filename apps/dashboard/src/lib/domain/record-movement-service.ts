@@ -3,6 +3,7 @@ import { animalDeathReasonLabels } from '@/lib/animal-discharge'
 import { normalizeAnimalSearch } from '@/lib/animal-search'
 import { ANIMAL_BREEDING_CONFIGS } from '@/lib/animalBreedingConfig'
 import { toDate } from '@/lib/dates'
+import { describeParentCross } from '@/lib/inbreeding'
 import type {
   commitCentralRecord as ClientCommitCentralRecord,
   commitMovement as ClientCommitMovement,
@@ -584,6 +585,15 @@ export function createRecordMovementService(
           throw new Error(
             'El parto debe ser posterior al nacimiento de la madre y no anterior a la gestación.',
           )
+        const fatherId = mother.pregnantBy ?? breeding?.maleId ?? null
+        const father =
+          fatherId &&
+          (animals.find((a) => a.id === fatherId) ??
+            animals.find((a) => a.animalNumber === fatherId))
+        const inbreedingPercentAtBirth = father
+          ? describeParentCross({ ...mother, id: form.animalId } as Animal, father, animals)
+              ?.percentage
+          : undefined
         const changes: MovementChange[] = [
           {
             path: `animals/${form.animalId}`,
@@ -617,7 +627,8 @@ export function createRecordMovementService(
               birthDate: date,
               gender: child.gender,
               motherId: form.animalId,
-              fatherId: mother.pregnantBy ?? breeding?.maleId ?? null,
+              fatherId,
+              ...(inbreedingPercentAtBirth != null ? { inbreedingPercentAtBirth } : {}),
               notes: [child.color, child.healthIssues].filter(Boolean).join(' · '),
               status: child.status === 'muerto' ? 'muerto' : 'activo',
               ...(child.status === 'muerto' ? { statusAt: date } : {}),

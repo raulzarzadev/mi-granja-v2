@@ -30,10 +30,30 @@ export function estimateOffspringInbreeding(
   return calculate(female, male, animals, maxGenerations)
 }
 
+export interface PedigreeConnection {
+  ancestorId: string
+  femalePath: string[]
+  malePath: string[]
+  percentage: number
+}
+
 export function describeInbreeding(female: Animal, male: Animal, animals: Animal[]) {
-  const ancestors = new Set<string>()
-  const estimate = calculate(female, male, animals, MAX_PEDIGREE_GENERATIONS, ancestors)
-  return { ...estimate, ancestors: [...ancestors] }
+  const connections: PedigreeConnection[] = []
+  const estimate = calculate(female, male, animals, MAX_PEDIGREE_GENERATIONS, connections)
+  const ancestors = [...new Set(connections.map(({ ancestorId }) => ancestorId))]
+  return { ...estimate, ancestors, connections }
+}
+
+/** Una rama vacía solo permite identificar parentesco si hay un vínculo directo. */
+export function describeParentCross(mother: Animal, father: Animal, animals: Animal[]) {
+  if (mother.id === father.id) return null
+  const result = describeInbreeding(mother, father, animals)
+  if (
+    !result.coefficient &&
+    [mother, father].some((parent) => !parent.motherId && !parent.fatherId)
+  )
+    return null
+  return { female: mother, ...result }
 }
 
 function calculate(
@@ -41,7 +61,7 @@ function calculate(
   male: Animal,
   animals: Animal[],
   maxGenerations: number,
-  ancestors?: Set<string>,
+  connections?: PedigreeConnection[],
 ): InbreedingEstimate {
   const byId = new Map(animals.map((animal) => [animal.id, animal]))
   const byNumber = new Map(animals.map((animal) => [animal.animalNumber, animal]))
@@ -93,8 +113,14 @@ function calculate(
 
         const femaleDistance = leftPath.length - 1
         const maleDistance = rightPath.length - 1
-        ancestors?.add(ancestorId)
-        coefficient += 0.5 ** (femaleDistance + maleDistance + 1)
+        const contribution = 0.5 ** (femaleDistance + maleDistance + 1)
+        coefficient += contribution
+        connections?.push({
+          ancestorId,
+          femalePath: leftPath,
+          malePath: rightPath,
+          percentage: contribution * 100,
+        })
       }
     }
   }
