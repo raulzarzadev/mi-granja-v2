@@ -46,6 +46,7 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
   const { animals: allAnimals, remove, assignArea } = useAnimalCRUD()
   const animal = allAnimals.find((a) => a.id === animalProp.id) ?? animalProp
   const [actionsOpen, setActionsOpen] = useState(false)
+  const headerRef = useRef<HTMLElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
   const actionsTriggerRef = useRef<HTMLButtonElement>(null)
   const actionsId = useId()
@@ -153,7 +154,7 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
     {
       label: '📋 Información',
       content: (
-        <div className="space-y-5 pb-5 pt-4">
+        <div className="space-y-5 pt-4">
           <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             {/* Stage description */}
             {stageDesc && (
@@ -510,7 +511,17 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
     },
     {
       label: '🧬 Genética',
-      content: <AnimalFamilyTree animal={animal} allAnimals={allAnimals} breedings={breedings} />,
+      content: (
+        <AnimalFamilyTree
+          animal={animal}
+          allAnimals={allAnimals}
+          breedings={breedings}
+          onCurrentAnimal={() => {
+            headerRef.current?.focus({ preventScroll: true })
+            headerRef.current?.scrollIntoView({ block: 'start' })
+          }}
+        />
+      ),
     },
     {
       label: '📋 Registros',
@@ -521,7 +532,11 @@ const AnimalDetailView: React.FC<AnimalDetailViewProps> = ({ animal: animalProp,
   return (
     <div className="h-auto w-full bg-white">
       {/* Header */}
-      <header className="border-b border-slate-200 bg-slate-50/60 px-4 py-4 sm:px-5">
+      <header
+        ref={headerRef}
+        tabIndex={-1}
+        className="border-b border-slate-200 bg-slate-50/60 px-4 py-4 sm:px-5"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 max-w-full [&>span>span]:flex-wrap">
             <AnimalTag animal={animal} variant="header" />

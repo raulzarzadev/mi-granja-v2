@@ -48,6 +48,7 @@ interface AnimalBadgesProps {
   /** 'cells': celdas sueltas (número, especie, género, etapa, edad) para una grilla del padre */
   variant?: 'row' | 'tag' | 'cells'
   compact?: boolean
+  highlighted?: boolean
   showSpecies?: boolean
   showStateLabel?: boolean
   showState?: boolean
@@ -58,6 +59,7 @@ const AnimalBadges: React.FC<AnimalBadgesProps> = ({
   ageFormat = 'full',
   variant = 'row',
   compact = false,
+  highlighted = false,
   showSpecies = true,
   showStateLabel = true,
   showState = true,
@@ -76,7 +78,7 @@ const AnimalBadges: React.FC<AnimalBadgesProps> = ({
 
     return (
       <span
-        className={`inline-flex max-w-full items-center rounded-md border border-gray-200 bg-white text-gray-700 ${
+        className={`inline-flex max-w-full items-center rounded-md border text-gray-700 ${highlighted ? 'border-green-500 bg-green-50 ring-2 ring-green-100' : 'border-gray-200 bg-white'} ${
           compact
             ? 'gap-1 px-1.5 py-0.5 text-[11px] leading-4'
             : 'min-h-9 gap-1.5 px-2 py-1 text-xs'

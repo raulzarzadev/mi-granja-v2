@@ -7,6 +7,10 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-20 — Árbol genealógico compacto
+
+Genética muestra etiquetas interactivas sin tarjetas exteriores. Consultar un familiar conserva la ficha de origen y los grupos de hermanos. Los progenitores sin ficha dejan un espacio punteado. Las referencias vacías ya no generan coincidencias entre hermanos.
+
 ## 2026-12-20 — Fichas desde la lista imprimible
 
 Las etiquetas abren la ficha del animal y las casillas controlan las marcas de impresión. La lista ajusta las columnas al ancho disponible.

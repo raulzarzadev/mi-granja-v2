@@ -446,6 +446,8 @@ En Animales → Estadísticas → Etapas, pulsa Perdidos para ver la lista. Todo
 
 ## 2026-12-15 — Parentesco en empadres
 
+En Genética, pulsa una etiqueta para consultar la ficha del familiar. La etiqueta verde vuelve al inicio de la ficha actual. Los contadores de hermanos abren la lista correspondiente. Un hueco punteado indica que falta la ficha de la madre o del padre.
+
 En las listas imprimibles de animales, pulsa la etiqueta para abrir la ficha y la casilla para marcar el animal. Al cerrar la ficha vuelves a la lista con las marcas intactas.
 
 En la ficha de la cría, abre Genealogía y pulsa el indicador de consanguinidad para consultar el parentesco actual de los progenitores. El valor «Al registrar el parto» conserva la estimación histórica si está disponible.

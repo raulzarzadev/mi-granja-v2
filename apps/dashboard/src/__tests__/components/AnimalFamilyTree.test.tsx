@@ -1,7 +1,15 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import AnimalFamilyTree from '@/components/AnimalFamilyTree'
 import type { Animal } from '@/types/animals'
 
+jest.mock('@/components/ModalAnimalDetails', () => ({
+  __esModule: true,
+  default: ({ animal, onClose }: { animal: Animal; onClose: () => void }) => (
+    <button type="button" onClick={onClose}>
+      Ficha de {animal.animalNumber}
+    </button>
+  ),
+}))
 jest.mock('@/components/AnimalBadges', () => ({
   __esModule: true,
   default: ({ animal }: { animal: Animal }) => <span>{animal.animalNumber}</span>,
@@ -72,4 +80,44 @@ it('agrupa un parto nuevo sin empadre mediante el movimiento persistido de la ma
   expect(within(group).getByText('a')).toBeInTheDocument()
   expect(within(group).getByText('b')).toBeInTheDocument()
   expect(within(group).queryByText('c')).not.toBeInTheDocument()
+})
+
+it('abre los familiares y vuelve al encabezado desde la etiqueta del animal actual', () => {
+  const current = child('A')
+  const onCurrentAnimal = jest.fn()
+  render(
+    <AnimalFamilyTree
+      animal={current}
+      allAnimals={[mother, current, child('B')]}
+      onCurrentAnimal={onCurrentAnimal}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a la ficha de A' }))
+  expect(onCurrentAnimal).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Ver ficha de 221' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ficha de 221' }))
+  fireEvent.click(screen.getByRole('button', { name: /medios hermanos por madre/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ver ficha de B' }))
+  expect(screen.getByText('Ficha de B')).toBeVisible()
+})
+
+it('mantiene ambos huecos cuando faltan los progenitores y solo cuenta referencias compartidas', () => {
+  const current = { ...mother, fatherId: 'sin-ficha' }
+  const other = { ...mother, id: 'other', animalNumber: '222' }
+  const sibling = { ...other, id: 'sibling', animalNumber: '223', fatherId: 'sin-ficha' }
+  render(<AnimalFamilyTree animal={current} allAnimals={[current, other, sibling]} />)
+  expect(screen.getByText('Madre')).toBeVisible()
+  expect(screen.getByText('Padre')).toBeVisible()
+  expect(screen.getAllByText('Sin ficha')).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Ver 1 medios hermanos por padre' }))
+  expect(screen.getByText('223')).toBeVisible()
+  expect(screen.queryByText('222')).toBeNull()
+})
+
+it('deja solo el hueco del padre cuando hay madre registrada', () => {
+  const current = child('A')
+  render(<AnimalFamilyTree animal={current} allAnimals={[mother, current]} />)
+  expect(screen.getAllByText('Sin ficha')).toHaveLength(1)
+  expect(screen.getByText('Padre').parentElement).toHaveTextContent('Sin ficha')
+  expect(screen.getByRole('button', { name: 'Ver ficha de 221' })).toBeVisible()
 })
