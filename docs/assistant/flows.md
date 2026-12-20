@@ -446,6 +446,8 @@ En Animales → Estadísticas → Etapas, pulsa Perdidos para ver la lista. Todo
 
 ## 2026-12-15 — Parentesco en empadres
 
+En las listas imprimibles de animales, pulsa la etiqueta para abrir la ficha y la casilla para marcar el animal. Al cerrar la ficha vuelves a la lista con las marcas intactas.
+
 En la ficha de la cría, abre Genealogía y pulsa el indicador de consanguinidad para consultar el parentesco actual de los progenitores. El valor «Al registrar el parto» conserva la estimación histórica si está disponible.
 
 En Empadres, pulsa el índice de consanguinidad para consultar los cruces. En Consanguinidad, pulsa la etiqueta del semental o de una hembra para abrir su ficha. Pulsa el índice y porcentaje de una hembra para ver su parentesco con el semental. También puedes abrir ambas fichas desde ese detalle. Al cerrar una ficha vuelves a la vista anterior. En el detalle del empadre, pulsa la etiqueta de un animal para abrir sus detalles.

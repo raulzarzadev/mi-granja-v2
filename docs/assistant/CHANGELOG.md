@@ -7,6 +7,10 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-20 — Fichas desde la lista imprimible
+
+Las etiquetas abren la ficha del animal y las casillas controlan las marcas de impresión. La lista ajusta las columnas al ancho disponible.
+
 ## 2026-12-19 — Consanguinidad de las crías
 
 El movimiento de parto compartido conserva el porcentaje por cría cuando hay datos suficientes. Genealogía muestra la estimación actual y permite consultar el detalle del cruce. Corregir la genealogía conserva el porcentaje original. Sin cambios en los datos que solicita el asistente.

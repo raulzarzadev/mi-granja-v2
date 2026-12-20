@@ -25,7 +25,7 @@ interface AnimalTagProps {
   showStage?: boolean
   size?: 'sm' | 'md'
   showModalOnClick?: boolean // si true, onClick abrirá el modal de detalles del animal
-  variant?: 'chip' | 'header'
+  variant?: 'chip' | 'header' | 'list'
   trailing?: React.ReactNode // contenido extra dentro del chip (ej: menú de acciones)
 }
 
@@ -63,6 +63,7 @@ const AnimalTag: React.FC<AnimalTagProps> = ({
   const Tag = onClick ? 'button' : 'span'
 
   const isHeader = variant === 'header'
+  const isList = variant === 'list'
   const chipSize = size === 'md' ? 'gap-1.5 px-3 py-2 text-sm' : 'gap-1 px-2 py-1 text-xs'
   const genderSize = size === 'md' ? 'w-6 h-6' : 'w-4 h-4'
   const genderIconSize = size === 'md' ? 4 : 3
@@ -71,7 +72,7 @@ const AnimalTag: React.FC<AnimalTagProps> = ({
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`whitespace-nowrap transition-all ${
+      className={`${isList ? 'w-full min-h-11 text-left whitespace-normal' : 'whitespace-nowrap'} transition-all ${
         isHeader
           ? `inline-flex flex-col items-start gap-1 text-lg font-semibold ${
               active ? 'text-green-700' : inactive ? 'text-gray-500' : 'text-gray-900'
@@ -89,7 +90,7 @@ const AnimalTag: React.FC<AnimalTagProps> = ({
           : ''
       }`}
     >
-      <span className="inline-flex items-center gap-2">
+      <span className={`inline-flex items-center gap-2 ${isList ? 'w-full min-w-0' : ''}`}>
         {isHeader && (
           <span className="text-2xl" title={animal.type}>
             <EmojiIcon emoji={speciesIcon} />
@@ -115,7 +116,9 @@ const AnimalTag: React.FC<AnimalTagProps> = ({
             <Icon icon={genderCfg.iconName as IconName} size={genderIconSize} />
           </span>
         ) : null}
-        <strong>{animal.animalNumber}</strong>
+        <strong className={isList ? 'min-w-0 flex-1 [overflow-wrap:anywhere]' : undefined}>
+          {animal.animalNumber}
+        </strong>
         {isHeader && (
           <span
             className={`inline-flex items-center justify-center rounded-full font-bold ${
@@ -133,7 +136,7 @@ const AnimalTag: React.FC<AnimalTagProps> = ({
         )}
         {age && age !== 'No registrado' && (
           <span
-            className={`${isHeader ? 'text-sm' : size === 'md' ? 'text-xs' : 'text-[10px]'} ${active ? 'text-gray-500' : 'text-gray-400'}`}
+            className={`${isList ? 'shrink-0 text-slate-500' : ''} ${isHeader ? 'text-sm' : size === 'md' ? 'text-xs' : 'text-[10px]'} ${isList ? '' : active ? 'text-gray-500' : 'text-gray-400'}`}
           >
             {age}
           </span>

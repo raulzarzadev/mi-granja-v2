@@ -16,12 +16,15 @@ test('dashboard does not create page-level horizontal scroll on a narrow viewpor
   ).toEqual({ document: 0, body: 0 })
 })
 
-test('Empadres adapta la navegación al espacio disponible en tablet', async ({ page }) => {
+test('Empadres mantiene el desplazamiento horizontal dentro de la tabla y adapta la navegación', async ({ page }) => {
   await page.setViewportSize({ width: 795, height: 1282 })
   await login(page)
   const nav = page.locator('[data-bottom-navigation] > .tabs-scrollbar-shell')
   await nav.getByRole('tab', { name: /Empadres/i }).click()
-  for (const width of [756, 795, 1024, 1348]) {
+  await page.getByTitle('Vista de tabla', { exact: true }).click()
+  const table = page.getByRole('table').filter({ hasText: 'Consang.' })
+  await expect(table).toBeVisible()
+  for (const width of [294, 390, 756, 795, 1024, 1348]) {
     await page.setViewportSize({ width, height: 1087 })
     await expect(nav).toHaveCSS('position', width < 1100 ? 'fixed' : 'sticky')
     const tab = nav.getByRole('tab', { name: /Empadres/i })

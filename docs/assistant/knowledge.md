@@ -260,6 +260,8 @@ La tarjeta Perdidos consulta el estado perdido de los animales filtrados de la g
 
 ## 2026-12-15 — Parentesco en empadres
 
+Las marcas de la lista imprimible son locales a la lista abierta. Consultar la ficha de un animal no cambia su marca ni el recuento.
+
 Al registrar un parto, el movimiento guarda en cada cría el porcentaje estimado en ese momento (`inbreedingPercentAtBirth`) si hay datos suficientes. La ficha recalcula el indicador con la genealogía actual sin sobrescribir ese dato. Cuando falta un progenitor o una rama está vacía y no se identifica un vínculo directo, muestra «Genealogía insuficiente». El cero solo indica que no se encontró parentesco en los datos disponibles. No se reconstruye el valor histórico de partos anteriores.
 
 La tabla de empadres muestra el índice máximo del grupo sobre 10. El detalle ordena los cruces con parentesco por coeficiente estimado de la cría e identifica antepasados comunes en hasta cinco generaciones. Un cero indica que no se detectó parentesco con la genealogía disponible. El índice de cada cruce abre «Detalle del parentesco». Muestra la pareja, las rutas de parentesco registradas y cuánto aporta cada ruta al porcentaje cuando hay varias. Las etiquetas del semental y de las hembras con parentesco abren la ficha de cada animal sobre el detalle de consanguinidad.

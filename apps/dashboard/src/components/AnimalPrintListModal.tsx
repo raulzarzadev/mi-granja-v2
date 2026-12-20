@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import AnimalTag from '@/components/AnimalTag'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
 import { Modal } from '@/components/Modal'
+import ModalAnimalDetails from '@/components/ModalAnimalDetails'
 import { animalAge } from '@/lib/animal-utils'
 import { type Animal, animal_gender_config } from '@/types/animals'
 
@@ -50,6 +51,7 @@ export default function AnimalPrintListModal({
   onClose,
 }: AnimalPrintListModalProps) {
   const [checked, setChecked] = useState<Set<string>>(new Set())
+  const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null)
   const sorted = useMemo(() => sortByAnimalNumber(animals), [animals])
 
   const toggle = (id: string) => {
@@ -116,7 +118,7 @@ export default function AnimalPrintListModal({
 
   return (
     <Modal isOpen onClose={onClose} title={`Lista de: ${title}`} size="xl">
-      <div className="flex items-center justify-between mb-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm text-gray-600">
           Total: {sorted.length} · Marcados: {checked.size}
         </div>
@@ -133,33 +135,42 @@ export default function AnimalPrintListModal({
       {sorted.length === 0 ? (
         <div className="text-center text-gray-500 py-8 text-sm">Sin animales en esta categoría</div>
       ) : (
-        <div className="columns-2 gap-2 sm:columns-3 md:columns-4">
+        <div className="columns-[12rem] gap-3">
           {sorted.map((animal) => {
             const isChecked = checked.has(animal.id)
             return (
-              <label
-                key={animal.id}
-                className="mb-2 flex min-h-11 break-inside-avoid items-center gap-2 rounded px-1 py-1 cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-blue-600"
-              >
-                <input
-                  type="checkbox"
-                  checked={isChecked}
-                  onChange={() => toggle(animal.id)}
-                  className="cursor-pointer"
-                />
-                <span className={isChecked ? 'opacity-60' : ''}>
+              <div key={animal.id} className="mb-2 flex break-inside-avoid items-center">
+                <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded focus-within:ring-2 focus-within:ring-blue-600">
+                  <input
+                    type="checkbox"
+                    aria-label={`Marcar ${animal.animalNumber}`}
+                    checked={isChecked}
+                    onChange={() => toggle(animal.id)}
+                    className="size-4 cursor-pointer accent-green-700"
+                  />
+                </label>
+                <div className={`min-w-0 flex-1 ${isChecked ? 'opacity-60' : ''}`}>
                   <AnimalTag
                     animal={animal}
                     showAge
                     showSpecies={false}
                     showStage={false}
                     size="md"
+                    variant="list"
+                    onClick={() => setSelectedAnimal(animal)}
                   />
-                </span>
-              </label>
+                </div>
+              </div>
             )
           })}
         </div>
+      )}
+      {selectedAnimal && (
+        <ModalAnimalDetails
+          isOpen
+          animal={selectedAnimal}
+          onClose={() => setSelectedAnimal(null)}
+        />
       )}
     </Modal>
   )
