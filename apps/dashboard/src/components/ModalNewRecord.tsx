@@ -30,6 +30,7 @@ import {
 import { animalDeathReasonLabels } from '@/lib/animal-discharge'
 import { ANIMAL_LIST_READER_ENABLED } from '@/lib/animal-list-feature'
 import { activeUnweanedOffspring } from '@/lib/animal-utils'
+import { breedingSelection } from '@/lib/breeding-selection'
 import { breedingWarnings } from '@/lib/breeding-warnings'
 import type { BirthRecord } from '@/types'
 import {
@@ -375,29 +376,18 @@ export default function ModalNewRecord({ initialAnimalIds = [], trigger }: Modal
   const selectedMontaFemaleIds = useMemo(
     () =>
       selectedOption === 'monta'
-        ? selectedAnimalIds.filter((animalId) => animalId !== selectedMontaMale?.id)
+        ? selectedAnimals.filter((animal) => animal.gender === 'hembra').map((animal) => animal.id)
         : [],
-    [selectedAnimalIds, selectedMontaMale, selectedOption],
+    [selectedAnimals, selectedOption],
   )
-  const montaMales = useMemo(
-    () =>
-      animals.filter(
-        (animal) =>
-          (animal.status ?? 'activo') === 'activo' &&
-          animal.gender === 'macho' &&
-          animal.computedStage === 'reproductor',
-      ),
-    [animals],
-  )
-  const montaFemales = useMemo(
-    () =>
-      animals.filter(
-        (animal) =>
-          (animal.status ?? 'activo') === 'activo' &&
-          animal.gender === 'hembra' &&
-          (!selectedMontaMale || animal.type === selectedMontaMale.type),
-      ),
-    [animals, selectedMontaMale],
+  const {
+    species: montaSpecies,
+    mixedSpecies,
+    males: montaMales,
+    females: montaFemales,
+  } = useMemo(
+    () => breedingSelection(animals, selectedMontaFemaleIds, selectedMontaMale),
+    [animals, selectedMontaFemaleIds, selectedMontaMale],
   )
   const busyMontaFemaleIds = useMemo(() => {
     const ids = new Set<string>()
@@ -470,7 +460,7 @@ export default function ModalNewRecord({ initialAnimalIds = [], trigger }: Modal
 
   const hasSelectedActionAnimals =
     selectedOption === 'monta'
-      ? Boolean(selectedMontaMale && selectedMontaFemaleIds.length > 0)
+      ? Boolean(!mixedSpecies && selectedMontaMale && selectedMontaFemaleIds.length > 0)
       : selectedAnimalIds.length > 0
 
   const actionRecommendations = useMemo<ActionRecommendation[]>(() => {
@@ -1206,60 +1196,62 @@ export default function ModalNewRecord({ initialAnimalIds = [], trigger }: Modal
                     animals={montaMales}
                     selectedIds={selectedMontaMale ? [selectedMontaMale.id] : []}
                     onAdd={(animalId) => {
-                      setSelectedAnimalIds([animalId])
+                      setSelectedAnimalIds([animalId, ...selectedMontaFemaleIds])
                       setActionError(null)
                     }}
-                    onRemove={() => setSelectedAnimalIds([])}
+                    onRemove={() => setSelectedAnimalIds(selectedMontaFemaleIds)}
                     mode="single"
-                    label="1. Macho reproductor"
+                    label="Macho reproductor"
                     placeholder="Buscar macho reproductor..."
                     compactDropdown
                   />
 
-                  {selectedMontaMale ? (
-                    <InputSelectAnimals
-                      animals={montaFemales}
-                      selectedIds={selectedMontaFemaleIds}
-                      onAdd={(animalId) => {
-                        setSelectedAnimalIds((current) =>
-                          current.includes(animalId) ? current : [...current, animalId],
-                        )
-                        setActionError(null)
-                      }}
-                      onRemove={(animalId) =>
-                        setSelectedAnimalIds((current) => current.filter((id) => id !== animalId))
-                      }
-                      mode="multi"
-                      areas={farmAreas}
-                      label={`2. Hembras ${selectedMontaMale.type}`}
-                      secondaryLabel={(animal) =>
-                        breedingWarnings(animal, selectedMontaMale, animals).join(' · ')
-                      }
-                      placeholder={`Buscar hembra ${selectedMontaMale.type}...`}
-                      filterFn={
-                        onlyAvailableMontaFemales
-                          ? (animal) => availableMontaFemaleIds.has(animal.id)
-                          : undefined
-                      }
-                      inputAccessory={
-                        <label className="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-md px-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50">
-                          <input
-                            type="checkbox"
-                            checked={onlyAvailableMontaFemales}
-                            onChange={(event) => setOnlyAvailableMontaFemales(event.target.checked)}
-                            aria-label="Mostrar solo hembras disponibles"
-                            className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-2 focus:ring-green-500 focus:ring-offset-1"
-                          />
-                          Solo hembras disponibles
-                          <span className="text-gray-400">({availableMontaFemaleIds.size})</span>
-                        </label>
-                      }
-                      compactDropdown
-                    />
-                  ) : (
-                    <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
-                      Selecciona primero el macho reproductor para habilitar las hembras
-                      compatibles.
+                  <InputSelectAnimals
+                    animals={montaFemales}
+                    selectedIds={selectedMontaFemaleIds}
+                    onAdd={(animalId) => {
+                      setSelectedAnimalIds((current) =>
+                        current.includes(animalId) ? current : [...current, animalId],
+                      )
+                      setActionError(null)
+                    }}
+                    onRemove={(animalId) =>
+                      setSelectedAnimalIds((current) => current.filter((id) => id !== animalId))
+                    }
+                    mode="multi"
+                    areas={farmAreas}
+                    label={montaSpecies ? `Hembras ${montaSpecies}` : 'Hembras'}
+                    secondaryLabel={(animal) =>
+                      selectedMontaMale
+                        ? breedingWarnings(animal, selectedMontaMale, animals).join(' · ')
+                        : ''
+                    }
+                    placeholder={
+                      montaSpecies ? `Buscar hembra ${montaSpecies}...` : 'Buscar hembra...'
+                    }
+                    filterFn={
+                      onlyAvailableMontaFemales
+                        ? (animal) => availableMontaFemaleIds.has(animal.id)
+                        : undefined
+                    }
+                    inputAccessory={
+                      <label className="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-md px-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50">
+                        <input
+                          type="checkbox"
+                          checked={onlyAvailableMontaFemales}
+                          onChange={(event) => setOnlyAvailableMontaFemales(event.target.checked)}
+                          aria-label="Mostrar solo hembras disponibles"
+                          className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-2 focus:ring-green-500 focus:ring-offset-1"
+                        />
+                        Solo hembras disponibles
+                        <span className="text-gray-400">({availableMontaFemaleIds.size})</span>
+                      </label>
+                    }
+                    compactDropdown
+                  />
+                  {mixedSpecies && (
+                    <p role="alert" className="text-sm text-red-700">
+                      Elige animales de una sola especie. Quita los que no correspondan.
                     </p>
                   )}
                 </div>

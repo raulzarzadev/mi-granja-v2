@@ -8,6 +8,7 @@ import FirstRecordEmptyState from '@/components/FirstRecordEmptyState'
 import { EmojiIcon, IconLabel } from '@/components/Icon/emoji-icons'
 import { DatePickerModal } from '@/components/inputs/DatePickerModal'
 import { QuickFilterMenu } from '@/components/inputs/FilterChip'
+import { MobileTabGrid } from '@/components/MobileTabGrid'
 import ModalRecordDetail from '@/components/ModalRecordDetail'
 import RecordCategoryBadges from '@/components/RecordCategoryBadges'
 import { useSidebarSubItems } from '@/components/Tabs'
@@ -34,8 +35,6 @@ type TableRow =
       __isGrouped: true
       __animals: Array<{ id: string; number: string }>
     })
-
-const PAGE_SIZE = 20
 
 type SortKey = 'date' | 'animal' | 'type' | 'application' | 'category' | 'title' | 'status'
 type SortDir = 'asc' | 'desc'
@@ -100,7 +99,6 @@ const RecordsTab: React.FC = () => {
 
   const [sortKey, setSortKey] = useState<SortKey>('date')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [detailRecord, setDetailRecord] = useState<TableRow | null>(null)
 
   // ─── URL sync ───
@@ -157,11 +155,6 @@ const RecordsTab: React.FC = () => {
     }, 250)
     return () => clearTimeout(t)
   }, [filters, pathname])
-
-  // Reset visible count when filters change
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE)
-  }, [filters])
 
   // ─── Data pipeline ───
   const allRecords = useMemo(() => {
@@ -325,10 +318,6 @@ const RecordsTab: React.FC = () => {
     return rows
   }, [groupedRows, sortKey, sortDir])
 
-  // Paginated
-  const visibleRows = sortedRows.slice(0, visibleCount)
-  const hasMore = visibleCount < sortedRows.length
-
   const hasActiveFilters =
     filters.animalId !== '' ||
     filters.type !== '' ||
@@ -419,25 +408,35 @@ const RecordsTab: React.FC = () => {
     })
   }, [isLoading, availableTypes, availableCategories, filters.type, filters.category])
 
-  useSidebarSubItems({
+  const recordNavigation = {
     labels: [
       '📋 Todos',
       ...availableTypes.map((type) => `${record_type_icons[type]} ${record_type_labels[type]}`),
     ],
     badges: [allRecords.length, ...availableTypes.map((type) => typeCounts[type])],
     activeIndex: filters.type ? availableTypes.indexOf(filters.type) + 1 : 0,
-    onSelect: (index) =>
+    onSelect: (index: number) =>
       setFilters((prev) => ({
         ...prev,
         type: index === 0 ? '' : availableTypes[index - 1],
         category: '',
       })),
-  })
+  }
+  useSidebarSubItems(recordNavigation)
 
   if (!isLoading && allRecords.length === 0) return <FirstRecordEmptyState />
 
   return (
     <div className="space-y-4">
+      <MobileTabGrid
+        label="Tipos de registro"
+        items={recordNavigation.labels.map((label, index) => ({
+          label,
+          badgeCount: recordNavigation.badges[index],
+        }))}
+        activeIndex={recordNavigation.activeIndex}
+        onSelect={recordNavigation.onSelect}
+      />
       {/* Filter bar — same style as Animals */}
       <div className="bg-white rounded-lg shadow">
         {/* Search + filter toggle + create */}
@@ -447,7 +446,7 @@ const RecordsTab: React.FC = () => {
             placeholder="Buscar por titulo, animal, descripcion..."
             value={filters.search}
             onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value }))}
-            className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+            className="min-w-0 flex-1 px-3 py-2 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
           />
 
           {/* Clear button */}
@@ -634,7 +633,7 @@ const RecordsTab: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {visibleRows.map((record) => {
+                  {sortedRows.map((record) => {
                     const isBulk = record.__isGrouped
                     const showStatus = isClinicalRecord(record)
 
@@ -771,23 +770,9 @@ const RecordsTab: React.FC = () => {
               </table>
             </div>
 
-            {/* Load more */}
-            {hasMore && (
-              <div className="px-4 py-3 border-t bg-gray-50 text-center">
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                  className="text-sm text-blue-600 hover:text-blue-800 font-medium"
-                >
-                  Cargar {Math.min(PAGE_SIZE, sortedRows.length - visibleCount)} más de{' '}
-                  {sortedRows.length - visibleCount} restantes
-                </button>
-              </div>
-            )}
-
             {/* Row count */}
             <div className="px-4 py-2 border-t text-xs text-gray-400 text-right">
-              Mostrando {visibleRows.length} de {sortedRows.length}
+              Total de filas: {sortedRows.length}
             </div>
           </>
         )}

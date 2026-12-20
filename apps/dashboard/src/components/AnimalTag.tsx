@@ -19,6 +19,7 @@ import ModalAnimalDetails from './ModalAnimalDetails'
 interface AnimalTagProps {
   animal: Animal
   onClick?: () => void
+  pressed?: boolean
   active?: boolean // para destacar el tag (ej: en la ficha del animal, para mostrar que es el mismo)
   showAge?: boolean
   showSpecies?: boolean
@@ -33,6 +34,7 @@ const AnimalTag: React.FC<AnimalTagProps> = ({
   animal,
   onClick,
   active,
+  pressed,
   showAge = false,
   showSpecies = true,
   showStage = true,
@@ -72,6 +74,7 @@ const AnimalTag: React.FC<AnimalTagProps> = ({
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
+      aria-pressed={pressed}
       className={`${isList ? 'w-full min-h-11 text-left whitespace-normal' : 'whitespace-nowrap'} transition-all ${
         isHeader
           ? `inline-flex flex-col items-start gap-1 text-lg font-semibold ${

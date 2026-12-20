@@ -229,3 +229,67 @@ it('cierra y vuelve a abrir el submenú al pulsar de nuevo su sección activa', 
   expect(parent).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByRole('button', { name: 'Ventas' })).toBeInTheDocument()
 })
+
+it('sincroniza el selector móvil con las pestañas y los enlaces de Animales', () => {
+  window.history.replaceState({}, '', '/?dashboard-main=animales&animals-section=todos')
+  const labels = ['📊 Estadísticas', '📋 Todos', '🔄 Etapas', '⛳ Áreas']
+  render(
+    <Tabs
+      tabsId="animals-section"
+      mobileGridLabel="Vista de animales"
+      tabs={labels.map((label, index) => ({
+        label,
+        mobileOrder: index === 0 ? 40 : undefined,
+        content: <p>Contenido {label}</p>,
+      }))}
+    />,
+  )
+  const buttons = screen.getAllByRole('button')
+  expect(buttons.map((button) => button.textContent)).toEqual([
+    'Todos',
+    'Etapas',
+    'Áreas',
+    'Estadísticas',
+  ])
+  expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(buttons[1])
+  expect(screen.getByRole('tabpanel')).toHaveTextContent('Contenido 🔄 Etapas')
+  expect(location.search).toContain('animals-section=etapas')
+  expect(location.search).toContain('dashboard-main=animales')
+  fireEvent.click(screen.getByRole('tab', { name: /Áreas/ }))
+  expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
+  window.history.replaceState({}, '', '/?dashboard-main=animales')
+  fireEvent.popState(window)
+  expect(buttons[3]).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('distingue los submenús móviles anidados sin cambiar la selección del menú principal', () => {
+  window.history.replaceState({}, '', '/')
+  render(
+    <Tabs
+      tabsId="animals-section"
+      mobileGridLabel="Vista de animales"
+      tabs={[
+        {
+          label: 'Etapas',
+          content: (
+            <Tabs
+              tabsId="animals-etapas"
+              mobileGridLabel="Etapas de animales"
+              tabs={[
+                { label: 'Cría', content: 'Recién nacidos' },
+                { label: 'Juvenil', content: 'Destetados' },
+              ]}
+            />
+          ),
+        },
+      ]}
+    />,
+  )
+  expect(screen.queryByRole('heading', { name: 'Vista de animales' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Etapas de animales' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Juvenil' }))
+  expect(screen.getByRole('button', { name: 'Etapas' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Juvenil' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('Destetados')).toBeInTheDocument()
+})

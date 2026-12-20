@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import React, { useMemo, useState } from 'react'
+import DashboardSearchBar from '@/components/Dashboard/DashboardSearchBar'
 import FarmTaskRegister from '@/components/FarmTaskRegister'
 import FirstReminderEmptyState from '@/components/FirstReminderEmptyState'
 import HealthRemindersCard from '@/components/HealthRemindersCard'
@@ -127,18 +128,16 @@ const RemindersTab: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2">
-        <input
-          type="search"
-          placeholder="Buscar por título, animal, descripción..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
-        />
+      <DashboardSearchBar
+        label="Buscar recordatorios por título, animal o descripción"
+        placeholder="Buscar por título, animal, descripción..."
+        value={search}
+        onChange={setSearch}
+      >
         <button
           type="button"
           onClick={() => router.push('/recordatorio/nuevo')}
-          className="p-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors cursor-pointer"
+          className="flex size-11 shrink-0 items-center justify-center sm:size-9 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors cursor-pointer"
           title="Nuevo recordatorio"
           aria-label="Nuevo recordatorio"
         >
@@ -152,11 +151,12 @@ const RemindersTab: React.FC = () => {
             <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
           </svg>
         </button>
-      </div>
+      </DashboardSearchBar>
 
       <div className="[&_[role=tabpanel]]:pt-3">
         <Tabs
           tabsId="reminders-section"
+          mobileGridLabel="Vistas de recordatorios"
           tabs={[
             {
               label: '📋 Todos',

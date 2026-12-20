@@ -1062,7 +1062,7 @@ export default function AdminDashboard() {
     if (root === 'breedings') {
       return {
         title: `Reproducciones (${breedings.length})`,
-        rows: breedings.slice(0, 50).map((b: any) => ({
+        rows: breedings.map((b: any) => ({
           key: b.id,
           label: farmMap.get(b.farmId)?.name || b.farmId || '—',
           value: `${b.femaleBreedingInfo?.length || 0} hembras`,
@@ -1073,7 +1073,7 @@ export default function AdminDashboard() {
       const active = reminders.filter((r: any) => !r.completed)
       return {
         title: `Recordatorios activos (${active.length}/${reminders.length})`,
-        rows: active.slice(0, 50).map((r: any) => ({
+        rows: active.map((r: any) => ({
           key: r.id,
           label: r.title,
           value: r.priority || '—',

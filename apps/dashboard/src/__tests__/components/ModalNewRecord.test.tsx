@@ -3,6 +3,17 @@ import ModalNewRecord from '@/components/ModalNewRecord'
 
 const mockAnimals = [
   {
+    id: 'm',
+    farmId: 'f',
+    animalNumber: 'M1',
+    gender: 'macho',
+    type: 'oveja',
+    stage: 'reproductor',
+    computedStage: 'reproductor',
+    status: 'activo',
+  },
+
+  {
     id: 'h',
     farmId: 'f',
     animalNumber: 'H1',
@@ -72,7 +83,10 @@ jest.mock('@/components/inputs/InputSelectAnimals', () => ({
     </div>
   ),
 }))
-jest.mock('@/components/BreedingForm', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/BreedingForm', () => ({
+  __esModule: true,
+  default: ({ initialAnimalIds }: any) => <div>Empadre: {initialAnimalIds.join(',')}</div>,
+}))
 jest.mock('@/components/ModalSaleForm', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ModalBirthForm', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ModalReminderForm', () => ({
@@ -255,4 +269,15 @@ it('Recordatorio abre su formulario con los animales preseleccionados', () => {
   fireEvent.click(screen.getByRole('button', { name: /Recordatorio/ }))
   expect(screen.getByText('Formulario recordatorio: h')).toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Tipos de registro' })).not.toBeInTheDocument()
+})
+
+it('conserva las hembras elegidas antes del macho al continuar con el empadre', () => {
+  render(<ModalNewRecord />)
+  fireEvent.click(screen.getByRole('button', { name: /Nuevo Registro/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Empadre/ }))
+  fireEvent.click(screen.getByText('Elegir H1'))
+  expect(screen.queryByText('Continuar con el empadre')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText('Elegir M1'))
+  fireEvent.click(screen.getByText('Continuar con el empadre'))
+  expect(screen.getByText('Empadre: m,h')).toBeInTheDocument()
 })

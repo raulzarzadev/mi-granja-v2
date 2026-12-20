@@ -7,6 +7,26 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-20 — Selección de participantes del empadre
+
+La monta admite seleccionar primero las hembras. Se conserva la selección al cambiar el macho y se comprueba la especie antes de guardar.
+
+## 2026-12-20 — Tablas completas
+
+Las tablas, las cuadrículas y los historiales de registros muestran todas las filas cargadas que coinciden con los filtros. Se conservan el orden y la selección.
+
+## 2026-12-20 — Navegación móvil por secciones
+
+Las subsecciones de Empadres, Etapas, Recordatorios, Granja, Historial y Perfil comparten la cuadrícula de Animales. Los menús anidados tienen título propio y resaltado verde claro. Animales, Empadres y Recordatorios mantienen su búsqueda justo encima de la barra inferior siempre que esta aparece. La cuadrícula de Todos usa etiquetas para abrir fichas o seleccionar animales.
+
+## 2026-12-20 — Selector móvil en Animales
+
+En móvil, las cuatro vistas de Animales se eligen con dos filas de botones. El buscador queda sobre la navegación inferior y se adapta al teclado. Se mantienen los enlaces, la vista predeterminada y las pestañas de escritorio.
+
+## 2026-12-20 — Navegación inferior fija
+
+La barra móvil y el botón de creación se anclan al borde inferior con CSS y respetan el área segura. El último acceso se abrevia a Historial en móvil y conserva su ruta.
+
 ## 2026-12-20 — Árbol genealógico compacto
 
 Genética muestra etiquetas interactivas sin tarjetas exteriores. Consultar un familiar conserva la ficha de origen y los grupos de hermanos. Los progenitores sin ficha dejan un espacio punteado. Las referencias vacías ya no generan coincidencias entre hermanos.

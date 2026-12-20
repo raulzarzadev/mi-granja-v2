@@ -64,7 +64,9 @@ it('muestra una tabla con vencidos primero y completados aparte', () => {
 
 it('filtra con el buscador', () => {
   render(<RemindersTab />)
-  fireEvent.change(screen.getByPlaceholderText(/Buscar/), { target: { value: 'vacuna' } })
+  const input = screen.getByRole('searchbox', { name: /Buscar recordatorios/ })
+  expect(input.closest('[data-dashboard-search]')).toBeInTheDocument()
+  fireEvent.change(input, { target: { value: 'vacuna' } })
   expect(screen.getByText('Vacuna triple')).toBeInTheDocument()
   expect(screen.queryByText('Revisión')).not.toBeInTheDocument()
 })

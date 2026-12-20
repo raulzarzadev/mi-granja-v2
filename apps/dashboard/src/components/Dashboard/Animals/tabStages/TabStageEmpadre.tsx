@@ -134,6 +134,7 @@ export default function TabStageEmpadre({
       )}
       <Tabs
         tabsId="breedings-section"
+        mobileGridLabel="Vistas de empadres"
         tabs={[
           {
             label: '🛏️ En curso',

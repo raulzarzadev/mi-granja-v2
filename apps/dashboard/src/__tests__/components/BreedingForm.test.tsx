@@ -5,7 +5,7 @@
  * useAnimalCRUD/useBreedingCRUD hooks. Tests verify rendering and basic UI.
  */
 
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import BreedingForm from '@/components/BreedingForm'
 import { Animal } from '@/types/animals'
 import { renderWithProviders } from '../test-utils'
@@ -18,6 +18,7 @@ const mockAnimals: Animal[] = [
     type: 'oveja',
     stage: 'reproductor',
     gender: 'macho',
+    computedStage: 'reproductor',
     createdAt: new Date('2023-01-01'),
     updatedAt: new Date('2023-01-01'),
   },
@@ -56,9 +57,33 @@ describe('BreedingForm Tests', () => {
     expect(screen.getByText('Macho')).toBeTruthy()
   })
 
-  it('should show guidance message when no male selected', () => {
-    renderWithProviders(<BreedingForm {...defaultProps} />)
-    expect(screen.getByText(/primero selecciona un macho/i)).toBeTruthy()
+  it('permite elegir las hembras primero y conservarlas al cambiar el macho', async () => {
+    const animals = [
+      ...mockAnimals,
+      { ...mockAnimals[0], id: 'm2', animalNumber: 'M002', type: 'cabra' as const },
+    ]
+    renderWithProviders(<BreedingForm {...defaultProps} animals={animals} />)
+    fireEvent.focus(screen.getByPlaceholderText(/Buscar hembra/))
+    fireEvent.mouseDown(screen.getByText('H001'))
+    expect(screen.getByText('Hembras seleccionadas (1)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Selecciona un macho' })).toBeDisabled()
+    const male = screen.getByPlaceholderText(/Buscar macho/)
+    fireEvent.focus(male)
+    expect(screen.queryByText('M002')).not.toBeInTheDocument()
+    fireEvent.mouseDown(screen.getByText('M001'))
+    fireEvent.click(screen.getAllByTitle('Quitar')[0])
+    expect(screen.getByText('Hembras seleccionadas (1)')).toBeInTheDocument()
+    fireEvent.focus(screen.getByPlaceholderText(/Buscar macho/))
+    fireEvent.mouseDown(screen.getByText('M001'))
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar Empadre' }))
+    await waitFor(() =>
+      expect(defaultProps.onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          maleId: 'male-1',
+          femaleBreedingInfo: [expect.objectContaining({ femaleId: 'female-1' })],
+        }),
+      ),
+    )
   })
 
   it('should render cancel button', () => {

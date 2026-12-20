@@ -37,11 +37,10 @@ export interface DataTableProps<T> {
   /** Extra action rendered while selecting, receiving the current selected IDs. */
   selectionModeAction?: (selectedIds: Set<string>) => React.ReactNode
   /** If provided, enables card/table view toggle. Renders each item as a card. */
-  renderCard?: (row: T) => React.ReactNode
+  renderCard?: (row: T, controls: { onClick: () => void; selected?: boolean }) => React.ReactNode
+  cardGridClassName?: string
   /** Persist view mode preference key for localStorage */
   viewModeKey?: string
-  /** Page size (default 10). Set to 0 to disable pagination. */
-  pageSize?: number
   /** Opens row details when a table row is clicked. */
   renderRowDetails?: (row: T, controls: { onClose: () => void }) => React.ReactNode
   /** If provided, adds a default "Ver" button in actions that calls this with the row */
@@ -135,15 +134,12 @@ function DataTable<T>({
   selectionAction,
   selectionModeAction,
   renderCard,
-  pageSize: initialPageSize = 10,
+  cardGridClassName = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4',
   renderRowDetails,
   onView,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(defaultSortKey ?? null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>(defaultSortDir)
-  const [page, setPage] = useState(0)
-  const [selectedPageSize, setPageSize] = useState(initialPageSize)
-  const pageSize = initialPageSize === 0 ? 0 : selectedPageSize
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table')
 
   const handleViewMode = (mode: 'table' | 'cards') => setViewMode(mode)
@@ -186,15 +182,6 @@ function DataTable<T>({
     return sortDir === 'desc' ? sorted.reverse() : sorted
   }, [data, sortKey, sortDir, columns])
 
-  // Pagination
-  const totalPages = pageSize > 0 ? Math.ceil(sortedData.length / pageSize) : 1
-  const safePage = Math.min(page, Math.max(totalPages - 1, 0))
-  if (safePage !== page) setPage(safePage)
-  const paginatedData =
-    pageSize > 0
-      ? sortedData.slice(safePage * pageSize, safePage * pageSize + pageSize)
-      : sortedData
-
   const toggleSelection = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev)
@@ -234,81 +221,12 @@ function DataTable<T>({
       .filter(Boolean)
       .join(' ')
 
-  const paginationControls =
-    pageSize > 0 && (totalPages > 1 || sortedData.length > initialPageSize) ? (
-      <div className="inline-flex items-center gap-1 text-xs text-gray-600">
-        {totalPages > 1 && (
-          <div className="flex min-w-0 items-center gap-1">
-            <button
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              disabled={safePage === 0}
-              aria-label="Página anterior"
-              title="Página anterior"
-              className="inline-flex size-8 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-green-600 disabled:cursor-default disabled:text-gray-300"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                fill="none"
-                className="size-4"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="m12.5 15-5-5 5-5" />
-              </svg>
-            </button>
-            <span className="whitespace-nowrap tabular-nums text-gray-600" aria-live="polite">
-              {safePage + 1} <span className="font-normal text-gray-500">de</span> {totalPages}
-              <span className="sr-only"> páginas</span>
-            </span>
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              disabled={safePage >= totalPages - 1}
-              aria-label="Página siguiente"
-              title="Página siguiente"
-              className="inline-flex size-8 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-green-600 disabled:cursor-default disabled:text-gray-300"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                fill="none"
-                className="size-4"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="m7.5 5 5 5-5 5" />
-              </svg>
-            </button>
-          </div>
-        )}
-        <select
-          value={pageSize}
-          onChange={(e) => {
-            setPageSize(Number(e.target.value))
-            setPage(0)
-          }}
-          aria-label="Filas por página"
-          className="min-h-8 pointer-coarse:min-h-11 cursor-pointer rounded border-0 bg-transparent px-1 text-xs text-gray-600 outline-none hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
-        >
-          {[10, 25, 50, 100].map((n) => (
-            <option key={n} value={n}>
-              {n} filas
-            </option>
-          ))}
-        </select>
-      </div>
-    ) : null
-
   const isRowInteractive = Boolean(onRowClick || renderRowDetails || isSelectionMode)
 
   return (
     <div className="w-full min-w-0 max-w-full">
       {/* Header bar: toolbar + view toggle */}
-      {(selectable || toolbar || renderCard || paginationControls) && (
+      {(selectable || toolbar || renderCard) && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-2 py-2">
           {selectable && (
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
@@ -413,7 +331,6 @@ function DataTable<T>({
                 </button>
               </div>
             )}
-            {paginationControls}
           </div>
         </div>
       )}
@@ -421,9 +338,14 @@ function DataTable<T>({
       {sortedData.length === 0 ? (
         <p className="text-sm text-gray-500 p-4">{emptyMessage}</p>
       ) : renderCard && viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-2">
-          {paginatedData.map((row) => (
-            <div key={rowKey(row)}>{renderCard(row)}</div>
+        <div className={`grid p-2 ${cardGridClassName}`}>
+          {sortedData.map((row) => (
+            <div key={rowKey(row)} className="min-w-0">
+              {renderCard(row, {
+                onClick: () => handleRowClick(row),
+                selected: isSelectionMode ? selectedIds.has(rowKey(row)) : undefined,
+              })}
+            </div>
           ))}
         </div>
       ) : (
@@ -450,7 +372,7 @@ function DataTable<T>({
               </tr>
             </thead>
             <tbody>
-              {paginatedData.map((row) => {
+              {sortedData.map((row) => {
                 const id = rowKey(row)
                 const isSelected = selectedIds.has(id)
                 return (
@@ -511,9 +433,6 @@ function DataTable<T>({
         </div>
       )}
       {rowDetails && renderRowDetails?.(rowDetails, { onClose: () => setRowDetails(null) })}
-      {paginationControls && (
-        <div className="flex min-w-0 justify-end px-2 py-3">{paginationControls}</div>
-      )}
     </div>
   )
 }

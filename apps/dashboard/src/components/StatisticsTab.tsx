@@ -479,7 +479,6 @@ const FemaleProductivitySection: React.FC<{
               rowKey={(item) => item.femaleId}
               selectable={false}
               defaultSortKey="animalNumber"
-              pageSize={10}
               emptyMessage="No hay hembras de este intervalo que coincidan con la búsqueda."
               title={
                 <div>

@@ -250,7 +250,9 @@ Recordatorios tiene una sola ubicación: `/?dashboard-main=recordatorios`. «Ver
 Recordatorios expone Todos, Partos, Destetes y Recordatorios; Empadres expone En curso y Terminados. Los submenús del lateral permanecen visibles al cambiar de sección, incluido Granja y los tipos de Registros ya consultados. Se conserva solo la metadata de navegación de vistas inactivas; el contenido se desmonta y al seleccionar un filtro se activa su sección antes de aplicarlo con el controlador vigente. Las subsecciones con URL se abren directamente por sus parámetros `reminders-section`, `breedings-section` y `farm-tabs`. No cambia permisos ni ejecuta movimientos. En móvil permanecen las pestañas de cada vista.
 
 
-Animales abre Estadísticas por defecto cuando no se indica otra subsección en la URL. Orden: Estadísticas, Todos, Etapas y Áreas. Los enlaces explícitos a las demás subsecciones se conservan.
+En Nuevo registro → Empadre y en el formulario de empadre se pueden elegir primero las hembras. Elegir o quitar el macho conserva las hembras. Para continuar y guardar se requiere un macho reproductor y al menos una hembra de la misma especie. Si se seleccionan varias especies por área, hay que quitar las incompatibles.
+
+Animales abre Estadísticas por defecto cuando no se indica otra subsección en la URL. En móvil aparecen Todos y Etapas en la primera fila, Áreas y Estadísticas en la segunda. Los submenús anidados, como Etapas y sus vistas de empadres, se agrupan bajo un título y resaltan la opción activa en verde claro. En Animales y Empadres, el buscador de animales y los filtros se fijan justo encima de la navegación inferior. Recordatorios mantiene su búsqueda en esa misma posición. Al escribir, el buscador se ajusta al teclado. En Todos, la cuadrícula muestra etiquetas que abren la ficha o marcan animales en modo de selección. En escritorio las pestañas mantienen el orden Estadísticas, Todos, Etapas y Áreas. Los enlaces explícitos a las demás subsecciones se conservan.
 
 
 El lateral de escritorio mantiene Asistente IA en una cabecera fija. Crear nuevo y las secciones se desplazan en un área independiente debajo. La tarjeta usa mayor ancho con menos relleno y separación exterior para priorizar el espacio de navegación.
@@ -262,7 +264,9 @@ En Recordatorios → Todos se muestra una lista única de partos, destetes y rec
 Recordatorios usa una tabla con Fecha prevista, Tipo, Pendiente, Animal y Estado. Los vencidos aparecen primero; orden inicial por fecha ascendente dentro de vencidos y próximos. Las cabeceras permiten ordenar por fecha, tipo, pendiente y animal sin desplazar vencidos detrás de próximos. Pulsar el pendiente abre el modal existente y mantiene los formularios de registro de parto/destete.
 
 
-La navegación principal muestra Historial de registros al final, después de Granja. Sustituye el nombre Registros y conserva la URL `?dashboard-main=registros` y sus filtros.
+En móvil, las subsecciones de Animales, Etapas, Empadres, Recordatorios, Granja y Perfil usan dos botones por fila. Historial usa la misma distribución para los tipos de registro disponibles. Los contadores y permisos siguen las reglas de cada sección.
+
+Después de Granja aparece Historial en la barra inferior móvil e Historial de registros en la barra lateral de escritorio. Ambos conservan la URL `?dashboard-main=registros` y sus filtros.
 
 
 ## Gastos de granja (2026-11-30)

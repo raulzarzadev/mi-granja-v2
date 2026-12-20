@@ -35,7 +35,7 @@ export default function ProfileSection() {
           </div>
         </div>
       </div>
-      <Tabs tabs={tabs} tabsId="profile-tabs" />
+      <Tabs tabs={tabs} tabsId="profile-tabs" mobileGridLabel="Secciones del perfil" />
     </div>
   )
 }

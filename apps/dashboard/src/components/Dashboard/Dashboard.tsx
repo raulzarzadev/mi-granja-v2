@@ -9,7 +9,6 @@ import Tabs from '@/components/Tabs'
 import { RootState } from '@/features/store'
 import { useExpenseAccess } from '@/hooks/useExpenseAccess'
 import { useFarmCRUD } from '@/hooks/useFarmCRUD'
-import { useFixedViewport } from '@/hooks/useFixedViewport'
 import { trackOnboardingCompleted, trackOnboardingStepCompleted } from '@/lib/analytics/track'
 import ModalOnboarding from '../onboarding/ModalOnboarding'
 import ModalWelcomeFarm from '../onboarding/ModalWelcomeFarm'
@@ -28,7 +27,6 @@ const Dashboard: React.FC = () => {
   const canAccessExpenses = useExpenseAccess()
   const { user } = useSelector((state: RootState) => state.auth)
   const { farms, currentFarm } = useFarmCRUD()
-  const fixedViewportStyle = useFixedViewport()
 
   const { filters, setFilters } = useAnimalFilters()
   const [breedingFilters, setBreedingFilters] = useState(initialAnimalFilters)
@@ -99,6 +97,7 @@ const Dashboard: React.FC = () => {
     },
     {
       label: '📋 Historial de registros',
+      mobileLabel: '📋 Historial',
       slug: 'registros',
       compactOnMobile: true,
       content: <RecordsTab />,
@@ -115,8 +114,7 @@ const Dashboard: React.FC = () => {
     <AnimalSelectionProvider key={currentFarm?.id ?? 'no-farm'}>
       <div
         data-dashboard-shell
-        style={fixedViewportStyle}
-        className="@container/dashboard min-h-screen w-full min-w-0 max-w-full bg-gray-50"
+        className="min-[1100px]:@container/dashboard min-h-screen w-full min-w-0 max-w-full bg-gray-50"
       >
         <Navbar />
 
@@ -136,6 +134,7 @@ const Dashboard: React.FC = () => {
               initialActiveTab={1}
               sidebarOnDesktop
               bottomOnMobile
+              hideScrollbar
               sidebarHeader={currentFarm ? <SidebarAssistantShortcut /> : undefined}
               sidebarScrollHeader={
                 currentFarm ? <QuickCreateButton placement="sidebar" hideAssistant /> : undefined

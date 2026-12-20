@@ -28,8 +28,6 @@ interface Props {
   animal: Animal
 }
 
-const PAGE_SIZE = 5
-
 type RecordFilter = RecordType | `event:${AnimalRecordEventType}` | ''
 
 const recordFilterKey = (record: AnimalRecord): RecordFilter =>
@@ -98,7 +96,6 @@ const AnimalRecordsSection: React.FC<Props> = ({ animal }) => {
   const { getRemindersByAnimal, markAnimalCompleted } = useReminders()
   const [detailRecord, setDetailRecord] = useState<RecordDetailRow | null>(null)
   const [typeFilter, setTypeFilter] = useState<RecordFilter>('')
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   const allRecords: AnimalRecord[] = useMemo(() => {
     return [...(animal.records || [])].sort(
@@ -110,9 +107,6 @@ const AnimalRecordsSection: React.FC<Props> = ({ animal }) => {
     if (!typeFilter) return allRecords
     return allRecords.filter((r) => recordFilterKey(r) === typeFilter)
   }, [allRecords, typeFilter])
-
-  const visibleRecords = filteredRecords.slice(0, visibleCount)
-  const hasMore = visibleCount < filteredRecords.length
 
   const animalReminders = useMemo(
     () => getRemindersByAnimal(animal.animalNumber),
@@ -177,14 +171,8 @@ const AnimalRecordsSection: React.FC<Props> = ({ animal }) => {
   useEffect(() => {
     if (typeFilter && !countByType[typeFilter]) {
       setTypeFilter('')
-      setVisibleCount(PAGE_SIZE)
     }
   }, [typeFilter, countByType])
-
-  const handleFilterChange = (t: RecordFilter) => {
-    setTypeFilter(t)
-    setVisibleCount(PAGE_SIZE)
-  }
 
   return (
     <div className="space-y-4 pb-24">
@@ -291,7 +279,7 @@ const AnimalRecordsSection: React.FC<Props> = ({ animal }) => {
                 <button
                   key={ft.value || 'all'}
                   type="button"
-                  onClick={() => handleFilterChange(ft.value)}
+                  onClick={() => setTypeFilter(ft.value)}
                   className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
                     isActive
                       ? 'bg-blue-600 text-white'
@@ -323,22 +311,12 @@ const AnimalRecordsSection: React.FC<Props> = ({ animal }) => {
         <p className="text-sm text-gray-400 py-4">No hay registros de este tipo.</p>
       ) : (
         <div className="space-y-2">
-          {visibleRecords.map((rec) =>
+          {filteredRecords.map((rec) =>
             isMilkRecord(rec) ? (
               <MilkRecordRow key={rec.id} record={rec} onClick={() => openDetail(rec)} />
             ) : (
               <RecordRow key={rec.id} rec={rec} onClick={() => openDetail(rec)} />
             ),
-          )}
-
-          {hasMore && (
-            <button
-              type="button"
-              onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
-              className="w-full py-2 text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
-            >
-              Ver más ({filteredRecords.length - visibleCount} restantes)
-            </button>
           )}
         </div>
       )}

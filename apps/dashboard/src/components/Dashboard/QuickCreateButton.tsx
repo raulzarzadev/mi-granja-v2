@@ -56,13 +56,9 @@ export default function QuickCreateButton({
   return (
     <>
       <style>{`
-        @container dashboard (width < 1100px) {
-          .quick-create-floating {
-            top: calc(var(--fixed-bottom-edge, 100dvh) - 9rem - env(safe-area-inset-bottom, 0px));
-            bottom: auto;
-            left: calc(var(--fixed-left-inset, 0px) + var(--fixed-visible-width, 100vw) - max(1rem, env(safe-area-inset-right)) - 3.5rem);
-            right: auto;
-          }
+        .quick-create-floating {
+            bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px) + var(--search-height, 0px));
+            right: max(1rem, env(safe-area-inset-right));
         }
         .quick-create-sidebar .quick-create-action {
           position: relative;

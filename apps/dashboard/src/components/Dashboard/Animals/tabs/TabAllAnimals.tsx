@@ -1,4 +1,4 @@
-import AnimalCard from '@/components/AnimalCard'
+import AnimalTag from '@/components/AnimalTag'
 import Button from '@/components/buttons/Button'
 import DataTable, { type ColumnDef } from '@/components/DataTable'
 import { EmojiIcon } from '@/components/Icon/emoji-icons'
@@ -73,8 +73,16 @@ const TabAllAnimals: React.FC<Props> = ({
         selectable
         onSelectionChange={setSelectedAnimalIds}
         emptyMessage="No se encontraron animales. Intenta ajustar los filtros."
-        renderCard={(row) => (
-          <ModalAnimalDetails animal={row} triggerComponent={<AnimalCard animal={row} />} />
+        cardGridClassName="grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-2"
+        renderCard={(row, { onClick, selected }) => (
+          <AnimalTag
+            animal={row}
+            variant="list"
+            size="md"
+            onClick={onClick}
+            active={selected}
+            pressed={selected}
+          />
         )}
         renderBulkActions={(selectedIds, clearSelection) => (
           <>

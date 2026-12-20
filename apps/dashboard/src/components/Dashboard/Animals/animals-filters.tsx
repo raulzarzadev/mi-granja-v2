@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { EmojiIcon } from '@/components/Icon/emoji-icons'
+import DashboardSearchBar from '@/components/Dashboard/DashboardSearchBar'
 import { QuickFilterMenu } from '@/components/inputs/FilterChip'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
 import { animalIdentityMatchesSearch } from '@/lib/animal-search'
@@ -228,7 +228,6 @@ export const AnimalsFilters = ({
   setFilters,
   filteredCount,
   activeFilterCount,
-  availableTypes,
   crossTabDuplicatesCount,
   onShowDuplicates,
   formatStatLabel,
@@ -287,195 +286,200 @@ export const AnimalsFilters = ({
   }, [openQuickFilter])
 
   return (
-    <div className="bg-white rounded-lg shadow mb-4">
-      {/* Barra principal: búsqueda + filtro + crear */}
-      <div className="px-4 py-3 flex flex-wrap items-center gap-2">
-        <input
-          type="text"
-          placeholder="Buscar por numero, nombre o notas..."
-          value={filters.search}
-          onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value }))}
-          className="min-w-[14rem] flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
-        />
-
-        {/* Botón limpiar filtros */}
-        {(activeFilterCount > 0 || filters.search) && (
-          <button
-            onClick={() =>
-              setFilters({
-                status: 'activo',
-                type: '',
-                breed: '',
-                stage: '',
-                gender: '',
-                breedingStatus: '',
-                search: '',
-              })
-            }
-            className="relative p-2 rounded-lg border border-red-300 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer text-white "
-            title="Borrar filtros"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              className="w-5 h-5 text-red-500"
-            >
-              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-            </svg>
-            <span className="absolute -top-1.5 -right-1.5 bg-rose-400 text-white text-[12px] min-w-4 h-4 rounded-full flex items-center justify-center px-1 font-extrabold ">
-              {filteredCount}
-            </span>
-          </button>
-        )}
-        <button
-          type="button"
-          aria-label="Filtros"
-          title="Filtros"
-          aria-expanded={showFilters}
-          onClick={() => {
-            setShowFilters((current) => !current)
-            setOpenQuickFilter(null)
-          }}
-          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 ${showFilters || activeFilterCount > 0 ? 'border-green-500 bg-green-50 text-green-700' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
-            <path d="M3 4h18v3l-7 7v5l-4 2v-7L3 7V4Z" />
-          </svg>
-          {activeFilterCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1 text-[10px] font-bold text-white">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* Resumen de resultados + filtros activos */}
-      {showFilters && (
-        <div className="px-4 py-2 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">
-          <div ref={quickFiltersRef} className="flex items-center gap-1.5 flex-wrap">
-            <QuickFilterMenu
-              label="Estado"
-              selectedLabel={
-                filters.status !== 'activo' ? animal_status_labels[filters.status] : ''
-              }
-              value={filters.status === 'activo' ? '' : filters.status}
-              allLabel="Activo"
-              options={Object.entries(animal_status_labels)
-                .filter(([value]) => value !== 'activo')
-                .map(([value, label]) => ({ value, label }))}
-              open={openQuickFilter === 'status'}
-              onToggle={() =>
-                setOpenQuickFilter((current) => (current === 'status' ? null : 'status'))
-              }
-              onChange={(value) => {
-                setFilters((prev) => ({ ...prev, status: (value || 'activo') as AnimalStatus }))
-                setOpenQuickFilter(null)
-              }}
-            />
-            <QuickFilterMenu
-              label="Especie"
-              selectedLabel={
-                <span className="inline-flex items-center gap-1">
-                  {filters.type
-                    ? `${formatStatLabel(filters.type)} (${speciesCounts[filters.type] ?? 0})`
-                    : allSpeciesLabel}
-                  {speciesSummaryIndicator}
-                </span>
-              }
-              value={filters.type}
-              allLabel={allSpeciesLabel}
-              options={speciesOptions}
-              open={openQuickFilter === 'type'}
-              onToggle={() => setOpenQuickFilter((current) => (current === 'type' ? null : 'type'))}
-              onChange={(value) => {
-                setFilters((prev) => ({ ...prev, type: value as AnimalType | '' }))
-                setOpenQuickFilter(null)
-              }}
-            />
-            <QuickFilterMenu
-              label="Género"
-              selectedLabel={filters.gender ? formatStatLabel(filters.gender) : ''}
-              value={filters.gender}
-              allLabel="Todos"
-              options={Object.entries(animals_genders_labels).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-              open={openQuickFilter === 'gender'}
-              onToggle={() =>
-                setOpenQuickFilter((current) => (current === 'gender' ? null : 'gender'))
-              }
-              onChange={(value) => {
-                setFilters((prev) => ({ ...prev, gender: value as AnimalGender | '' }))
-                setOpenQuickFilter(null)
-              }}
-            />
-            <QuickFilterMenu
-              label="Etapa"
-              selectedLabel={filters.stage ? formatStatLabel(filters.stage) : ''}
-              value={filters.stage}
-              allLabel="Todas"
-              options={Object.entries(animals_stages_labels).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-              open={openQuickFilter === 'stage'}
-              onToggle={() =>
-                setOpenQuickFilter((current) => (current === 'stage' ? null : 'stage'))
-              }
-              onChange={(value) => {
-                setFilters((prev) => ({ ...prev, stage: value as AnimalStage | '' }))
-                setOpenQuickFilter(null)
-              }}
-            />
-            <QuickFilterMenu
-              label="Reproducción"
-              selectedLabel={filters.breedingStatus ? formatStatLabel(filters.breedingStatus) : ''}
-              value={filters.breedingStatus}
-              allLabel="Todos"
-              options={[
-                { value: 'libre', label: 'Libre' },
-                ...Object.entries(breeding_animal_status_labels).map(([value, label]) => ({
+    <DashboardSearchBar
+      type="text"
+      placeholder="Buscar animal"
+      label="Buscar animal por número, nombre o notas"
+      value={filters.search}
+      onChange={(search) => setFilters((prev) => ({ ...prev, search }))}
+      className="bg-white rounded-lg shadow mb-4 sm:[&>div:first-child]:px-4 sm:[&>div:first-child]:py-3"
+      filters={
+        showFilters && (
+          <div className="animal-filter-options px-4 py-2 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">
+            <div ref={quickFiltersRef} className="flex items-center gap-1.5 flex-wrap">
+              <QuickFilterMenu
+                label="Estado"
+                selectedLabel={
+                  filters.status !== 'activo' ? animal_status_labels[filters.status] : ''
+                }
+                value={filters.status === 'activo' ? '' : filters.status}
+                allLabel="Activo"
+                options={Object.entries(animal_status_labels)
+                  .filter(([value]) => value !== 'activo')
+                  .map(([value, label]) => ({ value, label }))}
+                open={openQuickFilter === 'status'}
+                onToggle={() =>
+                  setOpenQuickFilter((current) => (current === 'status' ? null : 'status'))
+                }
+                onChange={(value) => {
+                  setFilters((prev) => ({ ...prev, status: (value || 'activo') as AnimalStatus }))
+                  setOpenQuickFilter(null)
+                }}
+              />
+              <QuickFilterMenu
+                label="Especie"
+                selectedLabel={
+                  <span className="inline-flex items-center gap-1">
+                    {filters.type
+                      ? `${formatStatLabel(filters.type)} (${speciesCounts[filters.type] ?? 0})`
+                      : allSpeciesLabel}
+                    {speciesSummaryIndicator}
+                  </span>
+                }
+                value={filters.type}
+                allLabel={allSpeciesLabel}
+                options={speciesOptions}
+                open={openQuickFilter === 'type'}
+                onToggle={() =>
+                  setOpenQuickFilter((current) => (current === 'type' ? null : 'type'))
+                }
+                onChange={(value) => {
+                  setFilters((prev) => ({ ...prev, type: value as AnimalType | '' }))
+                  setOpenQuickFilter(null)
+                }}
+              />
+              <QuickFilterMenu
+                label="Género"
+                selectedLabel={filters.gender ? formatStatLabel(filters.gender) : ''}
+                value={filters.gender}
+                allLabel="Todos"
+                options={Object.entries(animals_genders_labels).map(([value, label]) => ({
                   value,
                   label,
-                })),
-              ]}
-              open={openQuickFilter === 'breedingStatus'}
-              onToggle={() =>
-                setOpenQuickFilter((current) =>
-                  current === 'breedingStatus' ? null : 'breedingStatus',
-                )
-              }
-              onChange={(value) => {
-                setFilters((prev) => ({
-                  ...prev,
-                  breedingStatus: value as AnimalFilters['breedingStatus'],
-                }))
-                setOpenQuickFilter(null)
-              }}
-            />
-            {crossTabDuplicatesCount > 0 && (
-              <button
-                type="button"
-                aria-label={`${crossTabDuplicatesCount} animales aparecen en más de una condición compatible. Ver condiciones`}
-                title={`${crossTabDuplicatesCount} animales aparecen en más de una condición compatible`}
-                onClick={onShowDuplicates}
-                className="inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
-              >
-                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="size-4">
-                  <path
-                    fillRule="evenodd"
-                    d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM9.25 8.25A.75.75 0 0 1 10 7.5h.01a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-1.5 0v-5ZM10 5.25a.875.875 0 1 0 0 1.75.875.875 0 0 0 0-1.75Z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span className="text-xs font-semibold">{crossTabDuplicatesCount}</span>
-              </button>
-            )}
+                }))}
+                open={openQuickFilter === 'gender'}
+                onToggle={() =>
+                  setOpenQuickFilter((current) => (current === 'gender' ? null : 'gender'))
+                }
+                onChange={(value) => {
+                  setFilters((prev) => ({ ...prev, gender: value as AnimalGender | '' }))
+                  setOpenQuickFilter(null)
+                }}
+              />
+              <QuickFilterMenu
+                label="Etapa"
+                selectedLabel={filters.stage ? formatStatLabel(filters.stage) : ''}
+                value={filters.stage}
+                allLabel="Todas"
+                options={Object.entries(animals_stages_labels).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                open={openQuickFilter === 'stage'}
+                onToggle={() =>
+                  setOpenQuickFilter((current) => (current === 'stage' ? null : 'stage'))
+                }
+                onChange={(value) => {
+                  setFilters((prev) => ({ ...prev, stage: value as AnimalStage | '' }))
+                  setOpenQuickFilter(null)
+                }}
+              />
+              <QuickFilterMenu
+                label="Reproducción"
+                selectedLabel={
+                  filters.breedingStatus ? formatStatLabel(filters.breedingStatus) : ''
+                }
+                value={filters.breedingStatus}
+                allLabel="Todos"
+                options={[
+                  { value: 'libre', label: 'Libre' },
+                  ...Object.entries(breeding_animal_status_labels).map(([value, label]) => ({
+                    value,
+                    label,
+                  })),
+                ]}
+                open={openQuickFilter === 'breedingStatus'}
+                onToggle={() =>
+                  setOpenQuickFilter((current) =>
+                    current === 'breedingStatus' ? null : 'breedingStatus',
+                  )
+                }
+                onChange={(value) => {
+                  setFilters((prev) => ({
+                    ...prev,
+                    breedingStatus: value as AnimalFilters['breedingStatus'],
+                  }))
+                  setOpenQuickFilter(null)
+                }}
+              />
+              {crossTabDuplicatesCount > 0 && (
+                <button
+                  type="button"
+                  aria-label={`${crossTabDuplicatesCount} animales aparecen en más de una condición compatible. Ver condiciones`}
+                  title={`${crossTabDuplicatesCount} animales aparecen en más de una condición compatible`}
+                  onClick={onShowDuplicates}
+                  className="inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    className="size-4"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM9.25 8.25A.75.75 0 0 1 10 7.5h.01a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-1.5 0v-5ZM10 5.25a.875.875 0 1 0 0 1.75.875.875 0 0 0 0-1.75Z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <span className="text-xs font-semibold">{crossTabDuplicatesCount}</span>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )
+      }
+    >
+      {/* Botón limpiar filtros */}
+      {(activeFilterCount > 0 || filters.search) && (
+        <button
+          onClick={() =>
+            setFilters({
+              status: 'activo',
+              type: '',
+              breed: '',
+              stage: '',
+              gender: '',
+              breedingStatus: '',
+              search: '',
+            })
+          }
+          className="relative p-2 rounded-lg border border-red-300 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer text-white "
+          title="Borrar filtros"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            className="w-5 h-5 text-red-500"
+          >
+            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+          </svg>
+          <span className="absolute -top-1.5 -right-1.5 bg-rose-400 text-white text-[12px] min-w-4 h-4 rounded-full flex items-center justify-center px-1 font-extrabold ">
+            {filteredCount}
+          </span>
+        </button>
       )}
-    </div>
+      <button
+        type="button"
+        aria-label="Filtros"
+        title="Filtros"
+        aria-expanded={showFilters}
+        onClick={() => {
+          setShowFilters((current) => !current)
+          setOpenQuickFilter(null)
+        }}
+        className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 ${showFilters || activeFilterCount > 0 ? 'border-green-500 bg-green-50 text-green-700' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
+          <path d="M3 4h18v3l-7 7v5l-4 2v-7L3 7V4Z" />
+        </svg>
+        {activeFilterCount > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1 text-[10px] font-bold text-white">
+            {activeFilterCount}
+          </span>
+        )}
+      </button>
+    </DashboardSearchBar>
   )
 }

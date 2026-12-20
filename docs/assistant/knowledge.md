@@ -183,7 +183,7 @@ Perfil se abre desde «Mi Perfil» en el menú de usuario del navbar (`/?dashboa
 El menú de usuario muestra nombre y correo en cabecera, con «Ver perfil» enlazando a `/?dashboard-main=perfil`. Sustituye al enlace «Mi Perfil» anterior. El plan y su uso se presentan como una fila compacta con acceso a planes; se conservan las acciones administrativas y cerrar sesión.
 
 
-Registros muestra el historial cargado completo, paginado de 20 en 20 y ordenado por creación descendente. No limita implícitamente a la última semana. Los filtros de fecha solo se aplican cuando el usuario los selecciona. Los contadores laterales representan registros por tipo antes de filtros y agrupación masiva.
+Registros muestra el historial cargado completo, sin paginación y ordenado por creación descendente. No limita implícitamente a la última semana. Los filtros de fecha solo se aplican cuando el usuario los selecciona. Los contadores laterales representan registros por tipo antes de filtros y agrupación masiva.
 
 
 Recordatorios tiene una sola ubicación: `/?dashboard-main=recordatorios`. «Ver todos» de la campana, correos, push y enlaces del asistente abren esa sección del dashboard. La ruta antigua `/recordatorios` redirige conservando sus parámetros; no renderiza una página independiente.
@@ -194,7 +194,9 @@ Recordatorios tiene una sola ubicación: `/?dashboard-main=recordatorios`. «Ver
 Recordatorios expone Todos, Partos, Destetes y Recordatorios; Empadres expone En curso y Terminados. Los submenús del lateral permanecen visibles al cambiar de sección, incluido Granja y los tipos de Registros ya consultados. Se conserva solo la metadata de navegación de vistas inactivas; el contenido se desmonta y al seleccionar un filtro se activa su sección antes de aplicarlo con el controlador vigente. Las subsecciones con URL se abren directamente por sus parámetros `reminders-section`, `breedings-section` y `farm-tabs`. No cambia permisos ni ejecuta movimientos. En móvil permanecen las pestañas de cada vista.
 
 
-Animales abre Estadísticas por defecto cuando no se indica otra subsección en la URL. Orden: Estadísticas, Todos, Etapas y Áreas. Los enlaces explícitos a las demás subsecciones se conservan.
+En Nuevo registro → Empadre y en el formulario de empadre se pueden elegir primero las hembras. Elegir o quitar el macho conserva las hembras. Para continuar y guardar se requiere un macho reproductor y al menos una hembra de la misma especie. Si se seleccionan varias especies por área, hay que quitar las incompatibles.
+
+Animales abre Estadísticas por defecto cuando no se indica otra subsección en la URL. En móvil aparecen Todos y Etapas en la primera fila, Áreas y Estadísticas en la segunda. Los submenús anidados, como Etapas y sus vistas de empadres, se agrupan bajo un título y resaltan la opción activa en verde claro. En Animales y Empadres, el buscador de animales y los filtros se fijan justo encima de la navegación inferior. Recordatorios mantiene su búsqueda en esa misma posición. Al escribir, el buscador se ajusta al teclado. En Todos, la cuadrícula muestra etiquetas que abren la ficha o marcan animales en modo de selección. En escritorio las pestañas mantienen el orden Estadísticas, Todos, Etapas y Áreas. Los enlaces explícitos a las demás subsecciones se conservan.
 
 
 El lateral de escritorio mantiene Asistente IA en una cabecera fija. Crear nuevo y las secciones se desplazan en un área independiente debajo. La tarjeta usa mayor ancho con menos relleno y separación exterior para priorizar el espacio de navegación.
@@ -212,7 +214,9 @@ Los contadores de Recordatorios (Todos, Partos, Destetes y Recordatorios) indica
 Las columnas de pendientes son Creado hace, Vencimiento, Tipo y Animal(es). Creado hace usa createdAt del recordatorio; las tareas calculadas sin creación persistida muestran —. Vencimiento conserva fecha y tiempo relativo; las acciones se abren desde Tipo con el título del pendiente debajo. Vencidos siempre primero.
 
 
-La navegación principal muestra Historial de registros al final, después de Granja. Sustituye el nombre Registros y conserva la URL `?dashboard-main=registros` y sus filtros.
+En móvil, las subsecciones de Animales, Etapas, Empadres, Recordatorios, Granja y Perfil usan dos botones por fila. Historial usa la misma distribución para los tipos de registro disponibles. Los contadores y permisos siguen las reglas de cada sección.
+
+Después de Granja aparece Historial en la barra inferior móvil e Historial de registros en la barra lateral de escritorio. Ambos conservan la URL `?dashboard-main=registros` y sus filtros.
 
 
 ## Gastos de granja (2026-11-30)

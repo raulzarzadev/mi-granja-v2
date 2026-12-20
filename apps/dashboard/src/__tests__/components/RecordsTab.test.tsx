@@ -50,13 +50,10 @@ it('muestra el historial aunque no haya registros recientes', () => {
   ).not.toBeInTheDocument()
 })
 
-it('pagina el historial completo de 20 en 20, ordenado del más reciente al más antiguo', () => {
+it('muestra el historial completo, ordenado del más reciente al más antiguo', () => {
   mockRecords = Array.from({ length: 25 }, (_, i) => record(`Registro ${i}`, i + 30))
   render(<RecordsTab />)
-  expect(screen.getAllByRole('row')).toHaveLength(21)
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('Registro 0')
-  expect(screen.queryByText('Registro 24')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Cargar 5 más/ }))
   expect(screen.getByText('Registro 24')).toBeInTheDocument()
   expect(screen.getAllByRole('row')).toHaveLength(26)
 })

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import {
   AnimalsFilters,
@@ -53,4 +53,34 @@ it('muestra especies con cuentas y permite seleccionar y volver a Todos', () => 
   expect(
     screen.getByRole('button', { name: 'Todos (3) Todos los animales visibles' }),
   ).toBeInTheDocument()
+})
+
+it('mantiene la búsqueda al cerrar el teclado con Buscar', () => {
+  function Example() {
+    const [filters, setFilters] = useState(initialAnimalFilters)
+    return (
+      <AnimalsFilters
+        filters={filters}
+        setFilters={setFilters}
+        speciesAnimals={[]}
+        filteredCount={0}
+        activeFilterCount={0}
+        availableTypes={[]}
+        availableStages={[]}
+        availableGenders={[]}
+        crossTabDuplicatesCount={0}
+        onShowDuplicates={() => {}}
+        formatStatLabel={(key) => key}
+      />
+    )
+  }
+  render(<Example />)
+  const input = screen.getByRole('textbox', { name: /Buscar animal/ })
+  expect(input).toHaveAttribute('enterkeyhint', 'search')
+  act(() => input.focus())
+  expect(input).toHaveFocus()
+  fireEvent.change(input, { target: { value: '104-A' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(input).not.toHaveFocus()
+  expect(input).toHaveValue('104-A')
 })

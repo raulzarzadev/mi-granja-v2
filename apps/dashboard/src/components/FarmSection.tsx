@@ -430,7 +430,9 @@ const FarmSection: React.FC<FarmSectionProps> = ({ onFarmCreated }) => {
     <div className="space-y-6">
       <MigrationBanner />
 
-      {currentFarm && <Tabs tabs={farmTabs} tabsId="farm-tabs" />}
+      {currentFarm && (
+        <Tabs tabs={farmTabs} tabsId="farm-tabs" mobileGridLabel="Secciones de granja" />
+      )}
 
       <ModalEditCollaborator
         isOpen={isEditModalOpen}

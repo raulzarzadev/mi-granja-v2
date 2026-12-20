@@ -379,7 +379,7 @@ it('ordena los pendientes desde la fila desplegable de la tabla de áreas', () =
   expect(numbers()).toEqual(['2', '11'])
 })
 
-it('pagina los pendientes en la tabla y en el modal', () => {
+it('muestra todos los pendientes en la tabla y en el modal', () => {
   const pending = Array.from({ length: 35 }, (_, index) => ({
     ...animal,
     id: String(index),
@@ -399,9 +399,8 @@ it('pagina los pendientes en la tabla y en el modal', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Pendientes de asignar' }))
   const checkList = (root: HTMLElement) => {
     const list = within(root)
-    expect(list.getAllByRole('button', { name: /^Mover animal/ })).toHaveLength(10)
-    fireEvent.click(list.getAllByRole('button', { name: 'Página siguiente' })[0])
-    expect(list.getByRole('button', { name: 'Mover animal 11' })).toBeInTheDocument()
+    expect(list.getAllByRole('button', { name: /^Mover animal/ })).toHaveLength(pending.length)
+    expect(list.getByRole('button', { name: 'Mover animal 35' })).toBeInTheDocument()
   }
   checkList(
     screen.getByRole('button', { name: 'Mover animal 1' }).closest('table')!.parentElement!

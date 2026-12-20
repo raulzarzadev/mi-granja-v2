@@ -13,6 +13,7 @@ import { useBreedingCRUD } from '@/hooks/useBreedingCRUD'
 import { useZodForm } from '@/hooks/useZodForm'
 import { ANIMAL_LIST_READER_ENABLED } from '@/lib/animal-list-feature'
 import { calculateExpectedBirthDate } from '@/lib/animalBreedingConfig'
+import { breedingSelection } from '@/lib/breeding-selection'
 import { breedingWarnings } from '@/lib/breeding-warnings'
 import { estimateOffspringInbreeding } from '@/lib/inbreeding'
 import { Animal, animal_icon } from '@/types/animals'
@@ -206,46 +207,19 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
     return ids
   }, [breedingRecords, initialData?.id])
 
+  const { species, mixedSpecies, males, females } = useMemo(
+    () => breedingSelection(animals, femaleIds, selectedMale),
+    [animals, femaleIds, selectedMale],
+  )
   const filteredFemales = useMemo(() => {
-    if (!selectedMale) return []
-
-    return animals.filter((animal) => {
-      if ((animal.status ?? 'activo') !== 'activo') return false
-      if (animal.gender !== 'hembra') return false
-      if (animal.type !== selectedMale.type) return false
+    return females.filter((animal) => {
       if (onlyAvailable) {
         if (animal.pregnantAt || animal.birthedAt) return false
         if (busyFemaleIds.has(animal.id)) return false
       }
       return true
     })
-  }, [animals, selectedMale, onlyAvailable, busyFemaleIds])
-
-  const initialFemaleIds = useMemo(
-    () => new Set(initialData?.femaleBreedingInfo?.map((f) => f.femaleId) ?? []),
-    [initialData],
-  )
-
-  useEffect(() => {
-    if (!selectedMale) {
-      if (initialData) return
-      if (femaleIds.length > 0) {
-        form.setValue('femaleIds', [], { shouldDirty: true })
-      }
-      return
-    }
-
-    const compatibleIds = femaleIds.filter((id) => {
-      // En modo edición, conservar hembras que ya estaban en el empadre
-      if (initialFemaleIds.has(id)) return true
-      const female = animals.find((animal) => animal.id === id)
-      return female && female.type === selectedMale.type
-    })
-
-    if (compatibleIds.length !== femaleIds.length) {
-      form.setValue('femaleIds', compatibleIds, { shouldDirty: true })
-    }
-  }, [animals, femaleIds, form, selectedMale, initialData, initialFemaleIds])
+  }, [females, onlyAvailable, busyFemaleIds])
 
   useEffect(() => {
     const currentInfos = form.getValues('femaleBreedingInfo') ?? []
@@ -273,17 +247,6 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
       form.setValue('femaleBreedingInfo', nextInfos, { shouldDirty: true })
     }
   }, [femaleIds, form])
-
-  const males = useMemo(
-    () =>
-      animals.filter(
-        (animal) =>
-          (animal.status ?? 'activo') === 'activo' &&
-          animal.gender === 'macho' &&
-          animal.computedStage === 'reproductor',
-      ),
-    [animals],
-  )
 
   const getFemaleBreedingId = React.useCallback(
     (femaleId: string): string | null => {
@@ -353,7 +316,7 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
 
     const updatedInfo = [...currentInfos]
     const current = updatedInfo[index]
-    const animalType = selectedMale?.type
+    const animalType = species
 
     if (field === 'pregnancyConfirmed') {
       if (value && animalType) {
@@ -420,6 +383,7 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
   }
 
   const onSubmitForm = async (values: FormSchema) => {
+    if (mixedSpecies) return
     const trimmedBreedingId = values.breedingId.trim()
     const breedingIdError = validateBreedingId(trimmedBreedingId)
     if (breedingIdError) {
@@ -496,15 +460,11 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
           )}
         />
 
-        {!selectedMale ? (
-          <p className="text-sm text-gray-600 font-medium">
-            Primero selecciona un macho para ver las hembras compatibles
+        {mixedSpecies && (
+          <p role="alert" className="text-sm text-red-700">
+            Elige animales de una sola especie. Quita los que no correspondan.
           </p>
-        ) : femaleIds.length === 0 ? (
-          <p className="text-sm text-gray-600 font-medium">
-            Debes seleccionar al menos una hembra {selectedMale.type}
-          </p>
-        ) : null}
+        )}
 
         <InputSelectAnimals
           animals={males}
@@ -530,219 +490,214 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
           a la vez.
         </InfoNote>
 
-        {selectedMale ? (
-          <>
-            <InputSelectAnimals
-              animals={filteredFemales}
-              selectedIds={femaleIds}
-              onAdd={(id) => {
-                form.setValue('femaleIds', [...femaleIds, id], { shouldDirty: true })
-                form.clearErrors('femaleIds')
-              }}
-              onAddMany={(ids) => {
-                form.setValue('femaleIds', [...femaleIds, ...ids], { shouldDirty: true })
-                form.clearErrors('femaleIds')
-              }}
-              areas={currentFarm?.areas}
-              onRemove={(id) => handleRemoveFemale(id)}
-              label="Hembras"
-              inputAccessory={
-                <label className="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-md px-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50">
-                  <input
-                    type="checkbox"
-                    checked={onlyAvailable}
-                    onChange={(e) => setOnlyAvailable(e.target.checked)}
-                    aria-label="Mostrar solo hembras disponibles"
-                    className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-2 focus:ring-green-500 focus:ring-offset-1"
-                  />
-                  Solo hembras disponibles
-                  <span className="text-gray-400">({filteredFemales.length})</span>
-                </label>
-              }
-              searchAction={
-                ANIMAL_LIST_READER_ENABLED && (
-                  <button
-                    type="button"
-                    onClick={() => setIsAnimalListReaderOpen(true)}
-                    aria-label="Leer lista de aretes con imágenes"
-                    title="Leer lista de aretes con imágenes"
-                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-green-300 bg-green-50 px-2 text-lg text-green-700 transition hover:border-green-500 hover:bg-green-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
-                  >
-                    <span aria-hidden="true">
-                      <EmojiIcon emoji="✨" />
+        <InputSelectAnimals
+          animals={filteredFemales}
+          selectedIds={femaleIds}
+          onAdd={(id) => {
+            form.setValue('femaleIds', [...femaleIds, id], { shouldDirty: true })
+            form.clearErrors('femaleIds')
+          }}
+          onAddMany={(ids) => {
+            form.setValue('femaleIds', [...femaleIds, ...ids], { shouldDirty: true })
+            form.clearErrors('femaleIds')
+          }}
+          areas={currentFarm?.areas}
+          onRemove={(id) => handleRemoveFemale(id)}
+          label="Hembras"
+          inputAccessory={
+            <label className="inline-flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-md px-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50">
+              <input
+                type="checkbox"
+                checked={onlyAvailable}
+                onChange={(e) => setOnlyAvailable(e.target.checked)}
+                aria-label="Mostrar solo hembras disponibles"
+                className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-2 focus:ring-green-500 focus:ring-offset-1"
+              />
+              Solo hembras disponibles
+              <span className="text-gray-400">({filteredFemales.length})</span>
+            </label>
+          }
+          searchAction={
+            ANIMAL_LIST_READER_ENABLED && (
+              <button
+                type="button"
+                onClick={() => setIsAnimalListReaderOpen(true)}
+                aria-label="Leer lista de aretes con imágenes"
+                title="Leer lista de aretes con imágenes"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-green-300 bg-green-50 px-2 text-lg text-green-700 transition hover:border-green-500 hover:bg-green-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+              >
+                <span aria-hidden="true">
+                  <EmojiIcon emoji="✨" />
+                </span>
+              </button>
+            )
+          }
+          placeholder={
+            species ? `Buscar hembra ${species} por número...` : 'Buscar hembra por número...'
+          }
+          disabled={isLoading || isSubmitting}
+          showOmitButton
+          secondaryLabel={(animal) => {
+            const brId = getFemaleBreedingId(animal.id)
+            return [
+              brId ? `Empadre: ${brId}` : '',
+              ...(selectedMale ? breedingWarnings(animal, selectedMale, animals) : []),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          }}
+        />
+
+        {femaleIds.length > 0 ? (
+          <div className="space-y-3">
+            {femalesInOtherBreeding.length > 0 ? (
+              <div className="mb-3 p-2 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm flex items-center gap-2">
+                <span className="text-xl">
+                  <EmojiIcon emoji="⚠️" />
+                </span>
+                <span>
+                  Las siguientes hembras ya pertenecen a otro empadre:
+                  {femalesInOtherBreeding.map((animal) => (
+                    <span key={animal.id} className="ml-2 font-semibold">
+                      {animal.animalNumber}
+                      {(() => {
+                        const brId = getFemaleBreedingId(animal.id)
+                        return brId ? (
+                          <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-200 text-orange-800">
+                            empadre {brId}
+                          </span>
+                        ) : null
+                      })()}
                     </span>
-                  </button>
-                )
-              }
-              placeholder={`Buscar hembra ${selectedMale.type} por numero...`}
-              disabled={!selectedMale || isLoading || isSubmitting}
-              showOmitButton
-              secondaryLabel={(animal) => {
-                const brId = getFemaleBreedingId(animal.id)
-                return [
-                  brId ? `Empadre: ${brId}` : '',
-                  ...breedingWarnings(animal, selectedMale, animals),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              }}
-            />
+                  ))}
+                  . Puedes ignorar y continuar, o hacerlo manualmente más tarde.
+                </span>
+              </div>
+            ) : null}
 
-            {femaleIds.length > 0 ? (
-              <div className="space-y-3">
-                {femalesInOtherBreeding.length > 0 ? (
-                  <div className="mb-3 p-2 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm flex items-center gap-2">
-                    <span className="text-xl">
-                      <EmojiIcon emoji="⚠️" />
-                    </span>
-                    <span>
-                      Las siguientes hembras ya pertenecen a otro empadre:
-                      {femalesInOtherBreeding.map((animal) => (
-                        <span key={animal.id} className="ml-2 font-semibold">
-                          {animal.animalNumber}
-                          {(() => {
-                            const brId = getFemaleBreedingId(animal.id)
-                            return brId ? (
-                              <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-200 text-orange-800">
-                                empadre {brId}
-                              </span>
-                            ) : null
-                          })()}
-                        </span>
-                      ))}
-                      . Puedes ignorar y continuar, o hacerlo manualmente más tarde.
-                    </span>
-                  </div>
-                ) : null}
+            <label className="block text-sm font-medium text-gray-700">
+              Hembras seleccionadas ({femaleIds.length})
+            </label>
 
-                <label className="block text-sm font-medium text-gray-700">
-                  Hembras seleccionadas ({femaleIds.length})
-                </label>
+            <div className="space-y-3 bg-gray-50 rounded-md">
+              {[...femaleBreedingInfo]
+                .sort((a, b) => {
+                  const anA = animals.find((x) => x.id === a.femaleId)?.animalNumber || ''
+                  const anB = animals.find((x) => x.id === b.femaleId)?.animalNumber || ''
+                  return anA.localeCompare(anB, 'es', { numeric: true })
+                })
+                .map((info, _index) => {
+                  const animal = animals.find((item) => item.id === info.femaleId)
+                  if (!animal) {
+                    return null
+                  }
 
-                <div className="space-y-3 bg-gray-50 rounded-md">
-                  {[...femaleBreedingInfo]
-                    .sort((a, b) => {
-                      const anA = animals.find((x) => x.id === a.femaleId)?.animalNumber || ''
-                      const anB = animals.find((x) => x.id === b.femaleId)?.animalNumber || ''
-                      return anA.localeCompare(anB, 'es', { numeric: true })
-                    })
-                    .map((info, _index) => {
-                      const animal = animals.find((item) => item.id === info.femaleId)
-                      if (!animal) {
-                        return null
-                      }
+                  const femaleBreedingId = getFemaleBreedingId(animal.id)
+                  const inbreedingEstimate = inbreedingByFemaleId.get(animal.id)
 
-                      const femaleBreedingId = getFemaleBreedingId(animal.id)
-                      const inbreedingEstimate = inbreedingByFemaleId.get(animal.id)
-
-                      return (
-                        <div
-                          key={animal.id}
-                          className="bg-white p-3 rounded-lg border border-gray-100"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-gray-900 flex items-center gap-2">
-                              {animal.animalNumber} - {animal.type}
-                              {femaleBreedingId ? (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-orange-800">
-                                  empadre {femaleBreedingId}
-                                </span>
-                              ) : null}
+                  return (
+                    <div key={animal.id} className="bg-white p-3 rounded-lg border border-gray-100">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-gray-900 flex items-center gap-2">
+                          {animal.animalNumber} - {animal.type}
+                          {femaleBreedingId ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-orange-800">
+                              empadre {femaleBreedingId}
                             </span>
-                            <span className="flex shrink-0 items-center gap-1">
-                              {inbreedingEstimate ? (
-                                <InbreedingIndex
-                                  estimate={inbreedingEstimate}
-                                  male={selectedMale}
-                                  animals={animals}
-                                  femaleIds={[animal.id]}
-                                />
-                              ) : null}
-                              <ButtonClose
-                                onClick={() => handleRemoveFemale(animal.id)}
-                                showTitle="Omitir"
-                                title="Quitar hembra"
-                              />
-                            </span>
-                          </div>
-
-                          <label className="mt-2 flex items-center gap-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={!!info.pregnancyConfirmedDate}
-                              onChange={(e) =>
-                                handleFemaleBreedingChange(
-                                  animal.id,
-                                  'pregnancyConfirmed',
-                                  e.target.checked,
-                                )
-                              }
-                              className="h-4 w-4 text-green-600 border-gray-300 rounded focus:ring-green-500"
-                            />
-                            <span className="text-sm text-gray-700">Gestación confirmada</span>
-                          </label>
-
-                          {info.pregnancyConfirmedDate ? (
-                            <div className="mt-2 space-y-2">
-                              <DatePickerButtons
-                                value={info.pregnancyConfirmedDate ?? ''}
-                                onChange={(val) =>
-                                  handleFemaleBreedingChange(
-                                    animal.id,
-                                    'pregnancyConfirmedDate',
-                                    val || null,
-                                  )
-                                }
-                                label="Fecha de confirmación"
-                                showToday
-                              />
-                              {info.expectedBirthDate ? (
-                                <p className="text-xs text-gray-400">
-                                  Parto esperado: {info.expectedBirthDate}
-                                </p>
-                              ) : null}
-                            </div>
                           ) : null}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1">
+                          {selectedMale && inbreedingEstimate ? (
+                            <InbreedingIndex
+                              estimate={inbreedingEstimate}
+                              male={selectedMale}
+                              animals={animals}
+                              femaleIds={[animal.id]}
+                            />
+                          ) : null}
+                          <ButtonClose
+                            onClick={() => handleRemoveFemale(animal.id)}
+                            showTitle="Omitir"
+                            title="Quitar hembra"
+                          />
+                        </span>
+                      </div>
 
-                          {info.actualBirthDate ? (
-                            <div className="mt-3 space-y-2">
-                              <span className="inline-flex items-center px-2 py-1 bg-purple-100 text-purple-800 text-xs rounded-full font-medium">
-                                <EmojiIcon emoji="🍼" /> Parto registrado
-                              </span>
-                              {info.offspring && info.offspring.length > 0 ? (
-                                <div className="flex items-center flex-wrap gap-1 text-xs text-gray-600">
-                                  <span>Descendencia:</span>
-                                  {info.offspring.map((offspringId) => {
-                                    const offspring = animals.find(
-                                      (animalItem) => animalItem.id === offspringId,
-                                    )
-                                    return offspring ? (
-                                      <span
-                                        key={offspringId}
-                                        className="inline-flex items-center px-2 py-0.5 bg-yellow-100 text-yellow-800 rounded"
-                                      >
-                                        {offspring.animalNumber}
-                                      </span>
-                                    ) : (
-                                      <span
-                                        key={offspringId}
-                                        className="inline-flex items-center px-2 py-0.5 bg-gray-100 text-gray-600 rounded"
-                                      >
-                                        ID: {offspringId}
-                                      </span>
-                                    )
-                                  })}
-                                </div>
-                              ) : null}
+                      <label className="mt-2 flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={!!info.pregnancyConfirmedDate}
+                          onChange={(e) =>
+                            handleFemaleBreedingChange(
+                              animal.id,
+                              'pregnancyConfirmed',
+                              e.target.checked,
+                            )
+                          }
+                          className="h-4 w-4 text-green-600 border-gray-300 rounded focus:ring-green-500"
+                        />
+                        <span className="text-sm text-gray-700">Gestación confirmada</span>
+                      </label>
+
+                      {info.pregnancyConfirmedDate ? (
+                        <div className="mt-2 space-y-2">
+                          <DatePickerButtons
+                            value={info.pregnancyConfirmedDate ?? ''}
+                            onChange={(val) =>
+                              handleFemaleBreedingChange(
+                                animal.id,
+                                'pregnancyConfirmedDate',
+                                val || null,
+                              )
+                            }
+                            label="Fecha de confirmación"
+                            showToday
+                          />
+                          {info.expectedBirthDate ? (
+                            <p className="text-xs text-gray-400">
+                              Parto esperado: {info.expectedBirthDate}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {info.actualBirthDate ? (
+                        <div className="mt-3 space-y-2">
+                          <span className="inline-flex items-center px-2 py-1 bg-purple-100 text-purple-800 text-xs rounded-full font-medium">
+                            <EmojiIcon emoji="🍼" /> Parto registrado
+                          </span>
+                          {info.offspring && info.offspring.length > 0 ? (
+                            <div className="flex items-center flex-wrap gap-1 text-xs text-gray-600">
+                              <span>Descendencia:</span>
+                              {info.offspring.map((offspringId) => {
+                                const offspring = animals.find(
+                                  (animalItem) => animalItem.id === offspringId,
+                                )
+                                return offspring ? (
+                                  <span
+                                    key={offspringId}
+                                    className="inline-flex items-center px-2 py-0.5 bg-yellow-100 text-yellow-800 rounded"
+                                  >
+                                    {offspring.animalNumber}
+                                  </span>
+                                ) : (
+                                  <span
+                                    key={offspringId}
+                                    className="inline-flex items-center px-2 py-0.5 bg-gray-100 text-gray-600 rounded"
+                                  >
+                                    ID: {offspringId}
+                                  </span>
+                                )
+                              })}
                             </div>
                           ) : null}
                         </div>
-                      )
-                    })}
-                </div>
-              </div>
-            ) : null}
-          </>
+                      ) : null}
+                    </div>
+                  )
+                })}
+            </div>
+          </div>
         ) : null}
 
         <div className="flex gap-3 pt-4">
@@ -758,6 +713,7 @@ const BreedingForm: React.FC<BreedingFormProps> = ({
             disabled={
               isLoading ||
               isSubmitting ||
+              mixedSpecies ||
               !maleId ||
               femaleIds.length === 0 ||
               Boolean(errors.breedingId)

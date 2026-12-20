@@ -143,12 +143,6 @@ button {
 /* La navegación inferior respeta el espacio del asistente en ventanas estrechas. */
 @media (min-width: 768px) {
   html[data-assistant-open] [data-dashboard-shell] { --assistant-layout-width: 380px; }
-  @container dashboard (width < 1100px) {
-    html[data-assistant-open] [data-dashboard-shell] [data-bottom-navigation] > .tabs-scrollbar-shell {
-      left: calc(var(--fixed-left-inset, 0px) + var(--assistant-layout-width));
-      width: calc(var(--fixed-visible-width, 100vw) - var(--assistant-layout-width));
-    }
-  }
 }
 @media (min-width: 1280px) {
   html[data-assistant-open] [data-dashboard-shell] { --assistant-layout-width: 420px; }

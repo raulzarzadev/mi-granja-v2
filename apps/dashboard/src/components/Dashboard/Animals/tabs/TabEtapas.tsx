@@ -12,7 +12,7 @@ interface Props {
 
 const TabEtapas: React.FC<Props> = ({ etapasTabs }) => (
   <div className="mt-2 space-y-3">
-    <Tabs tabs={etapasTabs} tabsId="animals-etapas" />
+    <Tabs tabs={etapasTabs} tabsId="animals-etapas" mobileGridLabel="Etapas de animales" />
   </div>
 )
 

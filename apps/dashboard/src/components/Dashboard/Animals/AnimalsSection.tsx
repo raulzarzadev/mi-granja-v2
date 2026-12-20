@@ -754,6 +754,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
   const animalSubTabs = [
     {
       label: '📊 Estadísticas',
+      mobileOrder: 40,
       content: (
         <div className="space-y-8">
           <NumbersTab
@@ -827,7 +828,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       {section === 'breedings' ? (
         empadresContent
       ) : (
-        <Tabs tabs={animalSubTabs} tabsId="animals-section" />
+        <Tabs tabs={animalSubTabs} tabsId="animals-section" mobileGridLabel="Vista de animales" />
       )}
 
       <Modal
