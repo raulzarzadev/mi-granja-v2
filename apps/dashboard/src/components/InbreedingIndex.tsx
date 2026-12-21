@@ -251,6 +251,93 @@ function ParentTag({ animal }: { animal: Animal }) {
   )
 }
 
+function PedigreeTree({
+  connection,
+  byId,
+}: {
+  connection: PedigreeConnection
+  byId: Map<string, Animal>
+}) {
+  const [selected, setSelected] = useState<Animal | null>(null)
+  const { ancestorId, malePath, femalePath } = connection
+  const branches = [malePath, femalePath].filter((path) => path.length > 1)
+  const shared = branches.length === 2
+
+  const node = (id: string) => {
+    const animal = byId.get(id)
+    if (!animal) {
+      return (
+        <div className="rounded-xl border border-dashed border-slate-400 bg-white px-4 py-2 text-center">
+          <p className="text-xs font-medium text-slate-600">Antepasado común</p>
+          <p className="font-semibold text-slate-800">Sin ficha</p>
+        </div>
+      )
+    }
+    const role =
+      id === malePath[0]
+        ? 'Semental'
+        : id === femalePath[0]
+          ? 'Hembra'
+          : id === ancestorId
+            ? 'Antepasado común'
+            : undefined
+    const color =
+      role === 'Semental'
+        ? 'border-blue-200 bg-blue-50 text-blue-900'
+        : role === 'Hembra'
+          ? 'border-pink-200 bg-pink-50 text-pink-900'
+          : role
+            ? 'border-green-300 bg-green-50 text-green-900'
+            : 'border-slate-200 bg-white text-slate-800'
+    return (
+      <button
+        type="button"
+        onClick={() => setSelected(animal)}
+        aria-haspopup="dialog"
+        className={`flex min-h-11 max-w-full flex-col items-center justify-center rounded-xl border px-3 py-1.5 text-center shadow-sm hover:border-green-600 focus-visible:ring-2 focus-visible:ring-green-700 ${color}`}
+      >
+        <span className="max-w-full font-bold">{animal.animalNumber}</span>
+        {animal.name && <span className="max-w-full text-xs">{animal.name}</span>}
+        {role && <span className="order-first text-xs font-medium">{role}</span>}
+      </button>
+    )
+  }
+
+  return (
+    <figure aria-label="Árbol de parentesco" className="flex min-w-0 flex-col items-center">
+      {node(ancestorId)}
+      {shared && <div aria-hidden="true" className="h-3 w-px bg-slate-400" />}
+      <div className={`relative grid w-full ${shared ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {shared && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-1/4 top-0 border-t border-slate-400"
+          />
+        )}
+        {branches.map((path) => (
+          <div key={path[0]} className="flex min-w-0 flex-col items-center px-1">
+            {path
+              .slice(0, -1)
+              .reverse()
+              .map((id) => (
+                <div
+                  key={id}
+                  className={`flex w-full flex-col items-center ${id === path[0] ? 'flex-1' : ''}`}
+                >
+                  <span aria-hidden="true" className="min-h-4 w-px flex-1 bg-slate-400" />
+                  {node(id)}
+                </div>
+              ))}
+          </div>
+        ))}
+      </div>
+      {selected && (
+        <ModalAnimalDetails animal={selected} isOpen onClose={() => setSelected(null)} />
+      )}
+    </figure>
+  )
+}
+
 function CrossChip({
   male,
   cross,
@@ -265,7 +352,10 @@ function CrossChip({
   const [open, setOpen] = useState(false)
   const { female, index, percentage } = cross
   const byId = open ? new Map(animals.map((a) => [a.id, a])) : new Map<string, Animal>()
-  if (open) byId.set(male.id, male)
+  if (open) {
+    byId.set(male.id, male)
+    byId.set(female.id, female)
+  }
   return (
     <>
       <button
@@ -301,16 +391,18 @@ function CrossChip({
           }
         >
           <div className="space-y-3 whitespace-normal text-left text-sm font-normal text-slate-700 [overflow-wrap:anywhere]">
-            <div className="flex flex-wrap gap-3">
-              <div className="min-w-0 space-y-1">
-                <p className="font-medium">Semental</p>
-                <ParentTag animal={male} />
+            {!cross.connections.length && (
+              <div className="flex flex-wrap gap-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="font-medium">Semental</p>
+                  <ParentTag animal={male} />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <p className="font-medium">Hembra</p>
+                  <ParentTag animal={female} />
+                </div>
               </div>
-              <div className="min-w-0 space-y-1">
-                <p className="font-medium">Hembra</p>
-                <ParentTag animal={female} />
-              </div>
-            </div>
+            )}
             <p className="text-base font-semibold text-slate-900">
               Consanguinidad estimada de la cría ·{' '}
               {cross.percentage.toLocaleString('es-MX', { maximumFractionDigits: 3 })} %
@@ -322,18 +414,10 @@ function CrossChip({
               {cross.connections.map((connection) => (
                 <li
                   key={JSON.stringify([connection.malePath, connection.femalePath])}
-                  className="space-y-1 rounded-xl bg-slate-50 p-3"
+                  className="space-y-3 rounded-xl bg-slate-50 p-3"
                 >
                   <p className="font-medium text-slate-900">{relationshipText(connection, byId)}</p>
-                  {[connection.malePath, connection.femalePath]
-                    .filter((path) => path.length > 2)
-                    .map((path) => (
-                      <p key={path[0]}>
-                        {path
-                          .map((id) => (byId.has(id) ? animalLabel(byId.get(id)!) : 'Sin ficha'))
-                          .join(' → ')}
-                      </p>
-                    ))}
+                  <PedigreeTree connection={connection} byId={byId} />
                   {cross.connections.length > 1 && (
                     <p className="text-slate-600">
                       Aporte estimado ·{' '}

@@ -54,6 +54,8 @@ export interface InputSelectAnimalsProps {
   onAddMany?: (ids: string[]) => void
   /** Dónde mostrar los chips de seleccionados respecto al buscador */
   selectedPosition?: 'above' | 'below'
+  /** Reemplaza los chips por una lista propia debajo del buscador. */
+  renderSelection?: (selected: Animal[], sortControl: React.ReactNode) => React.ReactNode
 }
 
 type DropdownView = 'animals' | 'areas'
@@ -211,6 +213,7 @@ const InputSelectAnimals: React.FC<InputSelectAnimalsProps> = ({
   areas,
   onAddMany,
   selectedPosition = 'above',
+  renderSelection,
 }) => {
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
@@ -704,7 +707,7 @@ const InputSelectAnimals: React.FC<InputSelectAnimalsProps> = ({
     </div>
   )
 
-  const selectedChips = (
+  const selectedChips = !renderSelection && (
     <>
       {/* Chips de seleccionados — max 2 filas con "ver" */}
       {selectedAnimals.length > 0 && (
@@ -760,33 +763,47 @@ const InputSelectAnimals: React.FC<InputSelectAnimalsProps> = ({
     </>
   )
 
-  return (
+  const selector = (
     <div ref={containerRef}>
       {/* Label con contador */}
-      {(label || sortControl) && (
-        <div className="mb-1 flex min-h-8 items-center justify-between gap-2">
-          {label ? (
-            <label
-              htmlFor={inputId}
-              className="min-w-0 flex-1 truncate text-sm font-medium text-gray-700"
-            >
-              {label}
-              {selectedAnimals.length > 0 && (
-                <span className="text-gray-400 font-normal ml-1">({selectedAnimals.length})</span>
-              )}
-            </label>
-          ) : (
-            <span className="sr-only">Animales seleccionados</span>
-          )}
-          {sortControl}
+      {renderSelection ? (
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <label htmlFor={inputId} className="text-sm font-medium text-gray-700">
+            {label}
+            {mode === 'multi' && selectedIds.length > 0 && (
+              <span className="ml-1 font-normal text-slate-500">({selectedIds.length})</span>
+            )}
+          </label>
+          {inputAccessory}
         </div>
+      ) : (
+        (label || sortControl) && (
+          <div className="mb-1 flex min-h-8 items-center justify-between gap-2">
+            {label ? (
+              <label
+                htmlFor={inputId}
+                className="min-w-0 flex-1 truncate text-sm font-medium text-gray-700"
+              >
+                {label}
+                {selectedAnimals.length > 0 && (
+                  <span className="text-gray-400 font-normal ml-1">({selectedAnimals.length})</span>
+                )}
+              </label>
+            ) : (
+              <span className="sr-only">Animales seleccionados</span>
+            )}
+            {sortControl}
+          </div>
+        )
       )}
 
       {selectedPosition === 'above' && selectedChips}
       {/* Input de busqueda */}
       {(mode === 'multi' || selectedIds.length === 0) && (
         <>
-          {inputAccessory && <div className="mb-1 flex justify-end">{inputAccessory}</div>}
+          {!renderSelection && inputAccessory && (
+            <div className="mb-1 flex justify-end">{inputAccessory}</div>
+          )}
           <div className="relative">
             <div className="flex items-start gap-2">
               <input
@@ -1114,8 +1131,9 @@ const InputSelectAnimals: React.FC<InputSelectAnimalsProps> = ({
       {selectedPosition === 'below' && selectedAnimals.length > 0 && (
         <div className="mt-2">{selectedChips}</div>
       )}
+      {mode === 'single' && renderSelection?.(selectedAnimals, sortControl)}
       {/* En modo single con seleccion, mostrar boton para cambiar */}
-      {mode === 'single' && selectedIds.length > 0 && (
+      {!renderSelection && mode === 'single' && selectedIds.length > 0 && (
         <button
           type="button"
           onClick={() => {
@@ -1128,6 +1146,15 @@ const InputSelectAnimals: React.FC<InputSelectAnimalsProps> = ({
         </button>
       )}
     </div>
+  )
+
+  return renderSelection && mode === 'multi' ? (
+    <>
+      {selector}
+      {renderSelection(selectedAnimals, sortControl)}
+    </>
+  ) : (
+    selector
   )
 }
 

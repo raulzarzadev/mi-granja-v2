@@ -127,8 +127,17 @@ it('explica padre y abuelo comunes con las ramas reales y sin repetir ancestros 
   const detail = screen.getByRole('dialog', { name: 'Detalle del parentesco' })
   expect(detail).toHaveTextContent('S y H comparten padre, 20 · Sol.')
   expect(detail).toHaveTextContent('30 · Rayo es abuelo de ambos.')
-  expect(detail).toHaveTextContent('S → A → 30 · Rayo')
-  expect(detail).toHaveTextContent('H → B → 30 · Rayo')
+  const trees = within(detail).getAllByRole('figure')
+  expect(trees).toHaveLength(2)
+  const tree = within(trees.find((figure) => within(figure).queryByText('Rayo'))!)
+  expect(
+    tree.getAllByRole('button').map((button) => button.firstElementChild?.textContent),
+  ).toEqual(['30', 'A', 'S', 'B', 'H'])
+  fireEvent.click(tree.getByRole('button', { name: 'A' }))
+  expect(screen.getByRole('dialog', { name: 'Detalles del animal' })).toHaveTextContent(
+    'Ficha de A',
+  )
+  fireEvent.keyDown(document, { key: 'Escape' })
   expect(detail).toHaveTextContent('12.5 %')
   expect(detail).toHaveTextContent('3.125 %')
   expect(detail).not.toHaveTextContent('Oculto')
@@ -177,4 +186,21 @@ it('distingue una rama vacía de un cruce sin coincidencias y no inventa un hist
   expect(screen.getByRole('button')).toHaveTextContent('0/10 · 0 %')
   fireEvent.click(screen.getByRole('button'))
   expect(screen.getByText(/Sin parentesco conocido/)).toBeInTheDocument()
+})
+
+it('une ramas de distinta longitud sin inventar una ficha compartida', () => {
+  const sire = animal('dea-25', { gender: 'macho', motherId: '247-A' })
+  const herd = [
+    sire,
+    animal('247-A', { fatherId: 'missing' }),
+    animal('120-A', { fatherId: 'missing' }),
+  ]
+  const { modal } = setup(['120-A'], herd, sire)
+  fireEvent.click(modal.getByRole('button', { name: /6.25/ }))
+  const tree = within(screen.getByRole('figure', { name: 'Árbol de parentesco' }))
+  expect(tree.getByText('Sin ficha')).toBeVisible()
+  expect(tree.getAllByRole('button')).toHaveLength(3)
+  expect(tree.getByText('247-A')).toBeVisible()
+  expect(tree.getByText('120-A')).toBeVisible()
+  expect(tree.getByText('dea-25')).toBeVisible()
 })

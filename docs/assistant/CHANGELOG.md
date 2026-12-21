@@ -7,6 +7,14 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-20 — Ramas de parentesco
+
+Cada conexión del cálculo se representa con sus ramas reales. Las fichas se abren desde el árbol y las referencias sin ficha se distinguen con borde punteado.
+
+## 2026-12-20 — Hembras seleccionadas en el empadre
+
+Hembras muestra el número seleccionado junto al buscador. La lista inferior reúne el orden y las acciones por hembra. Macho muestra una etiqueta ampliada sin contador. Para cambiar el macho se usa la × de su etiqueta.
+
 ## 2026-12-20 — Ficha del animal
 
 La información, la genética y los registros se consultan por separado. La guía usa la etapa efectiva del encabezado y se despliega bajo los datos del animal. Se omiten campos opcionales vacíos y el aviso de empadres fallidos cuando no hay ninguno.
