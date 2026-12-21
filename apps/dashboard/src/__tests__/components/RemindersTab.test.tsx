@@ -110,7 +110,7 @@ it('cuenta solo vencidos en las pestañas y conserva próximos en la tabla', () 
   expect(screen.getByRole('tab', { name: /Todos/ })).toHaveTextContent('2')
   expect(screen.getByRole('tab', { name: /Partos/ })).toHaveTextContent('1')
   expect(screen.getByRole('tab', { name: /Destetes/ })).toHaveTextContent(/^Destetes$/)
-  expect(screen.getByRole('tab', { name: /Recordatorios/ })).toHaveTextContent('1')
+  expect(screen.queryByRole('tab', { name: /Recordatorios/ })).toBeNull()
   expect(screen.getByRole('table')).toHaveTextContent('Revisión')
   expect(screen.getByRole('table')).toHaveTextContent('Destete · 05-C')
   farmTasks.length = 0
@@ -148,4 +148,34 @@ it('muestra las cuatro columnas solicitadas y creación desconocida para tareas 
     screen.getAllByTitle('Pendiente calculado sin fecha de creación propia').length,
   ).toBeGreaterThan(0)
   farmTasks.length = 0
+})
+
+it('cuenta el destete una vez aunque el aviso sea de medianoche y conserva otros avisos', () => {
+  const dueDate = day(-2)
+  dueDate.setHours(0, 0, 0, 0)
+  const aviso = {
+    id: 'aviso',
+    title: 'Destete pendiente: 697-V',
+    animalNumbers: ['697-V'],
+    dueDate,
+    completed: false,
+  }
+  reminders.push(aviso, { ...aviso, id: 'otro', title: 'Revisar peso de 697-V' })
+  farmTasks.push({
+    id: 'd',
+    kind: 'destete',
+    animal: { animalNumber: '697-V' },
+    dueDate: day(-2),
+    daysUntil: -2,
+  })
+  try {
+    render(<RemindersTab />)
+    expect(screen.getByRole('tab', { name: /Todos/ })).toHaveTextContent('3')
+    expect(screen.getByText('Destete · 697-V')).toBeInTheDocument()
+    expect(screen.queryByText(aviso.title)).toBeNull()
+    expect(screen.getByText('Revisar peso de 697-V')).toBeInTheDocument()
+  } finally {
+    reminders.splice(-2)
+    farmTasks.length = 0
+  }
 })

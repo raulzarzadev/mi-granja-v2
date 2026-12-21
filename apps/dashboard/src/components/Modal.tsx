@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { useFixedViewport } from '@/hooks/useFixedViewport'
 import ButtonClose from './buttons/ButtonClose'
 import { Icon, IconName } from './Icon/icon'
@@ -65,7 +65,11 @@ function animateSheet(panel: HTMLElement, closing = false) {
     closing
       ? [{ transform: getComputedStyle(panel).transform }, { transform: 'translateY(100%)' }]
       : [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
-    { duration: 300, easing: closing ? 'ease-in' : 'cubic-bezier(0.16,1,0.3,1)' },
+    {
+      duration: closing ? 150 : 300,
+      fill: closing ? 'forwards' : 'none',
+      easing: closing ? 'ease-in' : 'cubic-bezier(0.16,1,0.3,1)',
+    },
   )
 }
 
@@ -159,9 +163,15 @@ export const Modal: React.FC<ModalProps> = ({
     if (!animation) return close.current()
     closing.current = animation
     animation.onfinish = () => {
-      closing.current = null
-      panel.current?.style.removeProperty('transform')
-      close.current()
+      if (closing.current !== animation) return
+      // Conservar el último cuadro hasta el desmontaje, incluso con listas pesadas.
+      flushSync(() => close.current())
+      // Si el formulario impide el cierre, volver a mostrarlo.
+      if (closing.current === animation) {
+        closing.current = null
+        panel.current?.style.removeProperty('transform')
+        animation.cancel()
+      }
     }
   }
 
@@ -223,60 +233,64 @@ export const Modal: React.FC<ModalProps> = ({
         className={`flex min-h-0 max-h-full w-full min-w-0 flex-col overflow-hidden bg-white shadow-[0_-20px_60px_-30px_rgba(10,37,64,0.5)] outline-none sm:rounded-[26px] sm:pb-[calc(20px+env(safe-area-inset-bottom))] sm:pt-4 ${mobileSheet ? 'rounded-t-[26px] pb-[calc(12px+env(safe-area-inset-bottom))]' : 'h-full sm:h-auto'} ${sizeClasses[size]} ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {mobileSheet && showCloseButton && (
-          <button
-            type="button"
-            aria-label="Cerrar modal"
-            className="grid h-11 w-16 shrink-0 touch-none cursor-pointer place-items-center self-center rounded-full hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-700 sm:hidden"
-            onPointerDown={(e) => {
-              if (!e.isPrimary || e.button !== 0) return
-              dragged.current = false
-              dragStart.current = e.clientY
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={(e) => {
-              if (dragStart.current === null || !panel.current || !e.isPrimary) return
-              panel.current.style.transform = `translateY(${Math.max(0, e.clientY - dragStart.current)}px)`
-            }}
-            onPointerUp={(e) => {
-              if (dragStart.current === null || !e.isPrimary) return
-              const distance = e.clientY - dragStart.current
-              dragged.current = Math.abs(distance) > 6
-              if (distance > 90) requestClose()
-            }}
-            onLostPointerCapture={() => {
-              dragStart.current = null
-              if (!closing.current) panel.current?.style.removeProperty('transform')
-            }}
-            onClick={(e) => {
-              if (!e.detail || !dragged.current) requestClose()
-            }}
-          >
-            <span className="h-1 w-10 rounded-full bg-slate-300" />
-          </button>
-        )}
-        {(title || showCloseButton) && (
-          <div
-            className={`flex shrink-0 items-center justify-between gap-2 px-4 sm:px-5 ${!showCloseButton ? 'pt-4 sm:pt-0' : ''}`}
-          >
-            {icon && <Icon icon={icon} className={iconClassName} />}
-            {title && (
-              <h2
-                id={titleId}
-                className="min-w-0 flex-1 text-xl font-bold leading-tight text-slate-900 [overflow-wrap:anywhere]"
-              >
-                {title}
-              </h2>
-            )}
-            {showCloseButton && (
-              <ButtonClose
-                onClick={requestClose}
-                title="cerrar modal"
-                className={`h-11 w-11 shrink-0 justify-center rounded-full text-gray-800 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-green-700 ${mobileSheet ? 'max-sm:hidden!' : ''}`}
-              />
-            )}
-          </div>
-        )}
+        <div
+          className={`relative shrink-0 ${mobileSheet && showCloseButton ? 'max-sm:pt-11' : ''}`}
+        >
+          {mobileSheet && showCloseButton && (
+            <button
+              type="button"
+              aria-label="Cerrar modal"
+              className="absolute inset-0 flex h-full w-full touch-none cursor-pointer items-start justify-center pt-5 select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-700 sm:hidden"
+              onPointerDown={(e) => {
+                if (!e.isPrimary || e.button !== 0) return
+                dragged.current = false
+                dragStart.current = e.clientY
+                e.currentTarget.setPointerCapture(e.pointerId)
+              }}
+              onPointerMove={(e) => {
+                if (dragStart.current === null || !panel.current || !e.isPrimary) return
+                panel.current.style.transform = `translateY(${Math.max(0, e.clientY - dragStart.current)}px)`
+              }}
+              onPointerUp={(e) => {
+                if (dragStart.current === null || !e.isPrimary) return
+                const distance = e.clientY - dragStart.current
+                dragged.current = Math.abs(distance) > 6
+                if (distance > 90) requestClose()
+              }}
+              onLostPointerCapture={() => {
+                dragStart.current = null
+                if (!closing.current) panel.current?.style.removeProperty('transform')
+              }}
+              onClick={(e) => {
+                if (!e.detail || !dragged.current) requestClose()
+              }}
+            >
+              <span className="h-1 w-10 rounded-full bg-slate-300" />
+            </button>
+          )}
+          {(title || showCloseButton) && (
+            <div
+              className={`flex shrink-0 items-center justify-between gap-2 px-4 sm:px-5 ${!showCloseButton ? 'pt-4 sm:pt-0' : ''}`}
+            >
+              {icon && <Icon icon={icon} className={iconClassName} />}
+              {title && (
+                <h2
+                  id={titleId}
+                  className="min-w-0 flex-1 text-xl font-bold leading-tight text-slate-900 [overflow-wrap:anywhere]"
+                >
+                  {title}
+                </h2>
+              )}
+              {showCloseButton && (
+                <ButtonClose
+                  onClick={requestClose}
+                  title="cerrar modal"
+                  className={`h-11 w-11 shrink-0 justify-center rounded-full text-gray-800 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-green-700 ${mobileSheet ? 'max-sm:hidden!' : ''}`}
+                />
+              )}
+            </div>
+          )}
+        </div>
         <div
           ref={body}
           onFocus={() => revealField(body.current)}

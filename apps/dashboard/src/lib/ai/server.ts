@@ -288,7 +288,7 @@ export async function releaseAiUse(userId: string, id: string, onlyExpired = fal
 export async function consumeDailyAiUse(
   userId: string,
   providerUsage?: unknown,
-  providerMetadata?: { provider: AiProvider; model: string },
+  providerMetadata?: { provider: AiProvider | 'local'; model: string },
   reservationId?: string,
 ): Promise<AiUsageResult> {
   if (!reservationId) throw new Error('Reserva de IA requerida.')

@@ -173,3 +173,26 @@ it('no ofrece un lote incompleto si una acción no se puede preparar', async () 
   expect(response.parsed.kind).toBe('needs_clarification')
   expect(response.parsed.message).toContain('No se ha ejecutado ningún movimiento')
 })
+
+it('responde la pregunta de partos pendientes con el contador completo sin llamar al modelo', async () => {
+  const doc = {
+    ...bundle.documents['pendientes/destetes.json'],
+    path: 'reproduccion/partos.json',
+    data: { partosEnRecordatorios: { vencidos: 27, hoy: 1, proximosSieteDias: 2 } },
+  }
+  jest.mocked(buildAiKnowledge).mockResolvedValueOnce({ ...bundle, documents: { [doc.path]: doc } })
+  const response = await runOperationalChat({ ...params, message: 'cuantos partos hay pendientes' })
+  expect(response.parsed.message).toContain('27 partos vencidos')
+  expect(response.parsed.message).toContain('hoy')
+  expect(response.usage.cost).toBe(0)
+  expect(callAiProvider).not.toHaveBeenCalled()
+})
+it('no informa cero cuando faltan los datos de reproducción', async () => {
+  const response = await runOperationalChat({
+    ...params,
+    message: '¿Cuántos partos pendientes hay?',
+    access: { ...params.access, breeding: false },
+  })
+  expect(response.parsed.message).toContain('No pude consultar')
+  expect(callAiProvider).not.toHaveBeenCalled()
+})

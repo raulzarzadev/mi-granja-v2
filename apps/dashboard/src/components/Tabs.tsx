@@ -157,13 +157,24 @@ const bottomNavigationStyles = `
             padding: 0.5rem max(0.75rem, env(safe-area-inset-right)) 0.5rem max(0.75rem, env(safe-area-inset-left));
           }
 
-          [data-dashboard-search] .animal-filter-options {
-            max-height: 45dvh;
-            overflow-y: auto;
+          [data-dashboard-search] .animal-filter-options .animal-filter-group {
+            display: contents;
+          }
+
+          [data-dashboard-search] .animal-filter-options [role="menu"] {
+            order: -1;
+            flex-basis: 100%;
+            max-height: clamp(5.5rem, calc(100dvh - var(--bottom-nav-height) - 17rem), 36dvh);
+            margin: 0 0 0.25rem;
             overscroll-behavior: contain;
           }
 
+          [data-dashboard-search][data-keyboard-open] .animal-filter-options {
+            display: none;
+          }
+
           [data-dashboard-search] [role="menu"] {
+            width: 100%;
             position: static;
             margin-top: 0.25rem;
           }

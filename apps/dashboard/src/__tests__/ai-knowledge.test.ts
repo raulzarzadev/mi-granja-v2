@@ -260,3 +260,34 @@ it('mantiene los documentos financieros restringidos aunque se puedan leer anima
   expect(bundle.documents['granja/areas.json']).toMatchObject({ available: true, loaded: false })
   expect(reads).not.toContain('expenses')
 })
+
+it('cuenta todos los vencidos de Recordatorios antes de paginar y separa hoy y los siete días siguientes', async () => {
+  const offsets = [...Array(27).fill(-1), 0, 1, 7, 8]
+  database({
+    animals: offsets.map((_, i) => ({
+      ...animal(`H${i}`),
+      pregnantAt: new Date('2026-10-01T12:00:00Z'),
+    })),
+    breedingRecords: [
+      {
+        id: 'monta',
+        maleId: 'M',
+        femaleBreedingInfo: offsets.map((days, i) => ({
+          femaleId: `H${i}`,
+          pregnancyConfirmedDate: new Date('2026-10-02T12:00:00Z'),
+          expectedBirthDate: new Date(now.getTime() + days * 86400000),
+        })),
+      },
+    ],
+  })
+  const result = await buildAiKnowledge(
+    'farm',
+    'cuantos partos hay pendientes',
+    { animals: true, reminders: true, breeding: true },
+    { timeZone: 'America/Mazatlan' },
+  )
+  expect(result.documents['reproduccion/partos.json']).toMatchObject({
+    coverage: { total: 31, returned: 20 },
+    data: { partosEnRecordatorios: { vencidos: 27, hoy: 1, proximosSieteDias: 2 } },
+  })
+})

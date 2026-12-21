@@ -85,3 +85,22 @@ it('cuenta partos y destetes solo si están vencidos y abre cada aviso en un mod
   fireEvent.click(screen.getByRole('button', { name: /Vacunar/ }))
   expect(screen.getByText('Detalle Vacunar')).toBeInTheDocument()
 })
+
+it('cuenta y muestra un único destete sin ocultar el aviso de otro día', () => {
+  const dueDate = new Date(Date.now() - 86400000)
+  const aviso = {
+    id: 'r',
+    title: 'Destete pendiente: 697-V',
+    animalNumber: '697-V',
+    dueDate,
+    type: 'other',
+  }
+  mockOverdue = [aviso, { ...aviso, id: 'r2', dueDate: new Date(Date.now() - 3 * 86400000) }]
+  mockTasks = [
+    { id: 'd', kind: 'destete', animal: { animalNumber: '697-V' }, dueDate, daysUntil: -1 },
+  ]
+  render(<NotificationsBell />)
+  fireEvent.click(screen.getByRole('button', { name: /2 pendientes/ }))
+  expect(screen.getByRole('button', { name: /Destete · 697-V/ })).toBeInTheDocument()
+  expect(screen.getAllByText(aviso.title)).toHaveLength(1)
+})

@@ -12,6 +12,7 @@ import Tabs from '@/components/Tabs'
 import { type FarmPendingTask, useFarmPendingTasks } from '@/hooks/useFarmPendingTasks'
 import { useReminders } from '@/hooks/useReminders'
 import { normalizeAnimalSearch, valuesMatchSearch } from '@/lib/animal-search'
+import { independentReminders } from '@/lib/pending-reminders'
 import { Reminder } from '@/types'
 
 const startOfDay = (offsetDays = 0) => {
@@ -39,14 +40,15 @@ const RemindersTab: React.FC = () => {
   const [search, setSearch] = useState('')
 
   const filtered = useMemo(() => {
-    if (!normalizeAnimalSearch(search)) return reminders
-    return reminders.filter((r) =>
+    const visible = independentReminders(reminders, farmTasks)
+    if (!normalizeAnimalSearch(search)) return visible
+    return visible.filter((r) =>
       valuesMatchSearch(
         [r.title || '', r.description || '', r.animalNumber || '', ...(r.animalNumbers || [])],
         search,
       ),
     )
-  }, [reminders, search])
+  }, [reminders, farmTasks, search])
 
   const groups = useMemo(() => {
     const today = startOfDay().getTime()
@@ -96,13 +98,12 @@ const RemindersTab: React.FC = () => {
 
   const overdueCounts = useMemo(() => {
     const today = startOfDay().getTime()
-    const counts = { all: 0, partos: 0, destetes: 0, reminders: 0 }
+    const counts = { all: 0, partos: 0, destetes: 0 }
     for (const item of allPending) {
       if (item.dueDate.getTime() >= today || Number.isNaN(item.dueDate.getTime())) continue
       counts.all += 1
       if (item.task?.kind === 'parto') counts.partos += 1
       else if (item.task?.kind === 'destete') counts.destetes += 1
-      else counts.reminders += 1
     }
     return counts
   }, [allPending])
@@ -179,16 +180,6 @@ const RemindersTab: React.FC = () => {
               content: (
                 <PendingTasksTable
                   items={allPending.filter((item) => item.task?.kind === 'destete')}
-                  onRegister={setRegistering}
-                />
-              ),
-            },
-            {
-              label: '⏰ Recordatorios',
-              badgeCount: overdueCounts.reminders,
-              content: (
-                <PendingTasksTable
-                  items={allPending.filter((item) => Boolean(item.reminder))}
                   onRegister={setRegistering}
                 />
               ),

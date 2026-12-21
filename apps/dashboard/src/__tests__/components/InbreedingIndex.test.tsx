@@ -44,6 +44,7 @@ function setup(femaleIds: string[], herd = animals, sire = male) {
 }
 it('abre solo el parentesco, ordena los cruces y restaura el foco', () => {
   const { select, button, modal } = setup(['H1', 'H3', 'H2'])
+  expect(modal.getByRole('button', { name: 'Cerrar modal' })).toBeInTheDocument()
   const rows = modal.getAllByRole('listitem')
   expect(rows).toHaveLength(2)
   expect(rows[0]).toHaveTextContent('H2')

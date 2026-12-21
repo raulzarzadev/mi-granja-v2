@@ -7,6 +7,22 @@ last_updated: 2026-12-19
 
 # Historial de decisiones
 
+## 2026-12-20 — Conteo de partos pendientes
+
+Para «¿Cuántos partos hay pendientes?» el chat lee `reproduccion/partos.json.data.partosEnRecordatorios` antes de paginar. Informa los vencidos del contador Partos, los de hoy y los de mañana a siete días en la zona horaria efectiva. Usa la gestación activa y la misma selección de empadre que Recordatorios. Requiere lectura de animales y empadres. Si faltan datos informa la limitación. La respuesta directa no llama al proveedor, cuesta cero USD y no ejecuta movimientos.
+
+## 2026-12-20 — Destetes sin doble conteo
+
+Recordatorios conserva Todos, Partos y Destetes. Todos incluye los avisos independientes. Cuando coinciden el título «Destete pendiente: número», el único animal asociado y el día local del vencimiento, la tarea de destete tiene prioridad en la lista y en la campana de vencidos. Se conservan los datos guardados y el historial de completados.
+
+## 2026-12-20 — Filtros acumulativos
+
+En Animales y Empadres, los filtros de Estado, Especie, Género, Etapa, Reproducción y Área admiten varias opciones. Se acepta cualquiera dentro del mismo filtro y se exige coincidencia entre filtros en el mismo animal. Área incluye las áreas activas y «Sin área asignada». Borrar filtros vuelve a Activo. Estos filtros solo cambian la vista.
+
+## 2026-12-20 — Cierre de modales móviles
+
+Consanguinidad recupera el cierre estándar. En las hojas móviles con cierre habilitado, tocar el encabezado o arrastrarlo hacia abajo cierra solo el modal superior. La marca conserva sus dimensiones. La salida dura 150 ms y conserva el último cuadro hasta desmontar el modal.
+
 ## 2026-12-20 — Ramas de parentesco
 
 Cada conexión del cálculo se representa con sus ramas reales. Las fichas se abren desde el árbol y las referencias sin ficha se distinguen con borde punteado.

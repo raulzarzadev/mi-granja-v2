@@ -1,16 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DashboardSearchBar from '@/components/Dashboard/DashboardSearchBar'
-import { QuickFilterMenu } from '@/components/inputs/FilterChip'
 import { useAnimalCRUD } from '@/hooks/useAnimalCRUD'
-import { animalIdentityMatchesSearch } from '@/lib/animal-search'
+import { animalIdentityMatchesSearch, animalMatchesSearch } from '@/lib/animal-search'
 import { computeAnimalStage } from '@/lib/animal-utils'
 import {
   Animal,
-  AnimalBreedingStatus,
-  AnimalGender,
-  AnimalStage,
-  AnimalStatus,
-  AnimalType,
   animal_status_labels,
   animals_genders_labels,
   animals_stages_labels,
@@ -18,238 +12,217 @@ import {
   breeding_animal_status_labels,
   getReproductiveStatus,
 } from '@/types/animals'
+import type { FarmArea } from '@/types/farm'
 
-// Interfaz para los filtros de animales
-export interface AnimalFilters {
-  status: AnimalStatus
-  type: AnimalType | ''
-  breed: string
-  stage: AnimalStage | ''
-  gender: AnimalGender | ''
-  breedingStatus: AnimalBreedingStatus | 'libre' | '' // Nuevo filtro para estado de cría
-  search: string
+const labels = {
+  status: 'Estado',
+  type: 'Especie',
+  gender: 'Género',
+  stage: 'Etapa',
+  breedingStatus: 'Reproducción',
+  area: 'Área',
 }
-
-// Filtros iniciales por defecto
+type FilterKey = keyof typeof labels
+const keys = Object.keys(labels) as FilterKey[]
+const unassigned = '__unassigned__'
+export type AnimalFilters = Record<FilterKey, string[]> & { search: string }
 export const initialAnimalFilters: AnimalFilters = {
-  status: 'activo',
-  type: '',
-  breed: '',
-  stage: '',
-  gender: '',
-  breedingStatus: '',
+  status: ['activo'],
+  type: [],
+  stage: [],
+  gender: [],
+  breedingStatus: [],
+  area: [],
   search: '',
 }
+export const defaultStatus = (filters: AnimalFilters) =>
+  filters.status.length === 1 && filters.status[0] === 'activo'
 
-// Hook personalizado para manejar filtros de animales
-export const useAnimalFilters = (externalState?: {
-  filters: AnimalFilters
-  setFilters: React.Dispatch<React.SetStateAction<AnimalFilters>>
-}) => {
-  const { animals, animalsFiltered, queryAnimalsByStatus, searchExact } = useAnimalCRUD()
-  const [internalFilters, internalSetFilters] = useState<AnimalFilters>(() => {
-    if (typeof window === 'undefined') return initialAnimalFilters
+function valueFor(animal: Animal, key: FilterKey, areas: Set<string>) {
+  switch (key) {
+    case 'status':
+      return animal.status ?? 'activo'
+    case 'stage':
+      return computeAnimalStage(animal)
+    case 'breedingStatus':
+      return animal.computedStage === 'empadre' ? 'empadre' : getReproductiveStatus(animal)
+    case 'area':
+      return animal.currentAreaId && areas.has(animal.currentAreaId)
+        ? animal.currentAreaId
+        : unassigned
+    default:
+      return animal[key]
+  }
+}
+
+export function matchesAnimalFilters(
+  animal: Animal,
+  filters: AnimalFilters,
+  areas: Set<string>,
+  skip?: FilterKey,
+) {
+  return keys.every(
+    (key) =>
+      key === skip || !filters[key].length || filters[key].includes(valueFor(animal, key, areas)),
+  )
+}
+
+export function useAnimalFilterState() {
+  const [filters, setFilters] = useState<AnimalFilters>(() => {
     try {
-      const saved = sessionStorage.getItem('mg_animal_search')
-      return saved ? { ...initialAnimalFilters, search: saved } : initialAnimalFilters
+      return { ...initialAnimalFilters, search: sessionStorage.getItem('mg_animal_search') ?? '' }
     } catch {
       return initialAnimalFilters
     }
   })
-  const filters = externalState?.filters ?? internalFilters
-  const setFilters = externalState?.setFilters ?? internalSetFilters
-
-  // Persistir búsqueda en sessionStorage
   useEffect(() => {
     try {
-      if (filters.search) {
-        sessionStorage.setItem('mg_animal_search', filters.search)
-      } else {
-        sessionStorage.removeItem('mg_animal_search')
-      }
+      if (filters.search) sessionStorage.setItem('mg_animal_search', filters.search)
+      else sessionStorage.removeItem('mg_animal_search')
     } catch {}
   }, [filters.search])
-  const [statusAnimals, setStatusAnimals] = useState<Animal[]>([])
+  return { filters, setFilters }
+}
+
+export function useAnimalFilters(filters: AnimalFilters, farmAreas: FarmArea[] | undefined) {
+  const { animals, searchExact } = useAnimalCRUD()
+  const areas = useMemo(() => (farmAreas ?? []).filter((area) => area.isActive), [farmAreas])
+  const areaIds = useMemo(() => new Set(areas.map((area) => area.id)), [areas])
   const [searchResults, setSearchResults] = useState<Animal[]>([])
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  // Estado reproductivo derivado de los campos del animal
-  const getAnimalBreedingStatus = (animal: Animal): AnimalBreedingStatus | 'libre' => {
-    return getReproductiveStatus(animal)
-  }
-
-  // Recargar animales desde BD cuando cambia el filtro de estado (solo no-activo)
   useEffect(() => {
     let cancelled = false
-    const load = async () => {
-      if (filters.status !== 'activo') {
-        const list = await queryAnimalsByStatus(filters.status)
-        if (cancelled) return
-        setStatusAnimals((prev) => {
-          const prevIds = prev.map((a) => a.id).join(',')
-          const newIds = list.map((a) => a.id).join(',')
-          return prevIds === newIds ? prev : list
-        })
-      } else {
-        setStatusAnimals((prev) => (prev.length === 0 ? prev : []))
-        // Nota: los 'activos' ya se cargan por el initializer
-      }
-    }
-    load()
+    setSearchResults([])
+    const term = filters.search.trim()
+    if (!term) return
+    const timer = setTimeout(async () => {
+      const results = await searchExact(term)
+      if (!cancelled) setSearchResults(results)
+    }, 400)
     return () => {
       cancelled = true
-    }
-  }, [filters.status, queryAnimalsByStatus])
-
-  // Busqueda exacta en Firestore (debounced) — trae animales de cualquier status
-  useEffect(() => {
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
-
-    const term = filters.search.trim()
-    if (!term) {
-      setSearchResults([])
-      return
-    }
-
-    searchTimerRef.current = setTimeout(async () => {
-      const results = await searchExact(term)
-      setSearchResults(results)
-    }, 400)
-
-    return () => {
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+      clearTimeout(timer)
     }
   }, [filters.search, searchExact])
 
-  // Obtener animales filtrados (incluye filtro de estado de cría)
-  const filteredAnimals = (() => {
-    let result = animalsFiltered(filters)
-
-    // Aplicar filtro de estado de cría si está especificado
-    if (filters.breedingStatus) {
-      result = result.filter((animal) => {
-        const breedingStatus = getAnimalBreedingStatus(animal)
-        return breedingStatus === filters.breedingStatus
-      })
-    }
-
-    // Prepend resultados exactos de Firestore que no estan ya en la lista
-    if (searchResults.length > 0) {
-      const existingIds = new Set(result.map((a) => a.id))
-      const extraAnimals = searchResults.filter(
-        (a) => !existingIds.has(a.id) && animalIdentityMatchesSearch(a, filters.search),
-      )
-      if (extraAnimals.length > 0) {
-        result = [...extraAnimals, ...result]
-      }
-    }
-
-    return result
-  })()
-
-  const inactiveStatsAnimals = animalsFiltered(
-    {
-      ...filters,
-      status: filters.status === 'activo' ? undefined : filters.status,
-      includeInactive: true,
-    },
-    animals.filter((animal) => animal.status === 'muerto' || animal.status === 'perdido'),
-  ).filter(
-    (animal) =>
-      !filters.breedingStatus || getAnimalBreedingStatus(animal) === filters.breedingStatus,
+  // El listener de la granja ya incluye todos los estados. Una búsqueda exacta puede
+  // recuperar bajas, pero también deben respetar el resto de los filtros.
+  const candidates = useMemo(() => {
+    if (!filters.search.trim()) return animals
+    const ids = new Set(animals.map((a) => a.id))
+    return [
+      ...searchResults.filter(
+        (a) => !ids.has(a.id) && animalIdentityMatchesSearch(a, filters.search),
+      ),
+      ...animals.filter((a) => animalMatchesSearch(a, filters.search)),
+    ]
+  }, [animals, searchResults, filters.search])
+  const filteredAnimals = useMemo(
+    () =>
+      candidates.filter((animal) =>
+        matchesAnimalFilters(
+          animal,
+          filters,
+          areaIds,
+          defaultStatus(filters) &&
+            filters.search.trim() &&
+            animalIdentityMatchesSearch(animal, filters.search)
+            ? 'status'
+            : undefined,
+        ),
+      ),
+    [candidates, filters, areaIds],
   )
-
-  // Función para formatear etiquetas de estado
-  const formatStatLabel = (
-    key: AnimalStage | AnimalType | AnimalGender | AnimalStatus | AnimalBreedingStatus | 'libre',
-  ) => {
-    const labels: Record<string, string> = {
-      ...animals_types_labels,
-      ...animals_stages_labels,
-      ...animals_genders_labels,
-      ...animal_status_labels,
-      ...breeding_animal_status_labels,
-      libre: 'Libre',
-    }
-    return labels[key] || key
-  }
-
-  // Opciones disponibles basadas en los animales reales de la granja
-  const availableTypes = [...new Set(animals.map((a) => a.type))].sort()
-  const availableStages = [...new Set(animals.map((a) => computeAnimalStage(a)))].sort()
-  const availableGenders = [...new Set(animals.map((a) => a.gender))].sort()
-
-  // Contar filtros activos (excluyendo los defaults)
-  const activeFilterCount = [
-    filters.status !== 'activo',
-    filters.type !== '',
-    filters.breed !== '',
-    filters.stage !== '',
-    filters.gender !== '',
-    filters.breedingStatus !== '',
-  ].filter(Boolean).length
-
+  const inactiveStatsAnimals = useMemo(
+    () =>
+      candidates.filter(
+        (animal) =>
+          (animal.status === 'muerto' || animal.status === 'perdido') &&
+          matchesAnimalFilters(
+            animal,
+            filters,
+            areaIds,
+            defaultStatus(filters) ? 'status' : undefined,
+          ),
+      ),
+    [candidates, filters, areaIds],
+  )
+  const activeFilterCount = keys.filter((key) =>
+    key === 'status' ? !defaultStatus(filters) : filters[key].length > 0,
+  ).length
   return {
-    filters,
-    setFilters,
+    animals,
+    areas,
+    areaIds,
+    candidates,
     filteredAnimals,
     inactiveStatsAnimals,
-    animals,
-    statusAnimals,
-    formatStatLabel,
     activeFilterCount,
-    availableTypes,
-    availableStages,
-    availableGenders,
   }
 }
 
-// Props para el componente AnimalsFilters
 export interface AnimalsFiltersProps {
-  speciesAnimals: Animal[]
+  candidates: Animal[]
+  areas: FarmArea[]
   filters: AnimalFilters
   setFilters: React.Dispatch<React.SetStateAction<AnimalFilters>>
   filteredCount: number
   activeFilterCount: number
-  availableTypes: string[]
-  availableStages: string[]
-  availableGenders: string[]
   crossTabDuplicatesCount: number
   onShowDuplicates: () => void
-  formatStatLabel: (
-    key: AnimalStage | AnimalType | AnimalGender | AnimalStatus | AnimalBreedingStatus | 'libre',
-  ) => string
   tabsTotal?: number
 }
 
 export const AnimalsFilters = ({
-  speciesAnimals,
+  candidates,
+  areas,
   filters,
   setFilters,
   filteredCount,
   activeFilterCount,
   crossTabDuplicatesCount,
   onShowDuplicates,
-  formatStatLabel,
   tabsTotal,
 }: AnimalsFiltersProps) => {
   const [showFilters, setShowFilters] = useState(false)
-  const [openQuickFilter, setOpenQuickFilter] = useState<
-    'type' | 'gender' | 'stage' | 'status' | 'breedingStatus' | null
-  >(null)
-  const speciesCounts = speciesAnimals.reduce<Record<string, number>>((counts, animal) => {
-    counts[animal.type] = (counts[animal.type] ?? 0) + 1
+  const [openQuickFilter, setOpenQuickFilter] = useState<FilterKey | null>(null)
+  const menuOptions = useMemo(() => {
+    const species = new Set([...candidates.map((a) => a.type), ...filters.type])
+    return {
+      status: Object.entries(animal_status_labels),
+      type: Object.entries(animals_types_labels).filter(([value]) => species.has(value)),
+      gender: Object.entries(animals_genders_labels),
+      stage: Object.entries(animals_stages_labels),
+      breedingStatus: Object.entries({ libre: 'Libre', ...breeding_animal_status_labels }),
+      area: [...areas.map((a) => [a.id, a.name]), [unassigned, 'Sin área asignada']],
+    }
+  }, [areas, candidates, filters.type])
+  // Para contar las opciones de un menú se aplican solo los demás grupos.
+  const counts = useMemo(() => {
+    const counts = new Map<string, number>()
+    if (!openQuickFilter || !showFilters) return counts
+    const ids = new Set(areas.map((a) => a.id))
+    for (const animal of candidates) {
+      if (!matchesAnimalFilters(animal, filters, ids, openQuickFilter)) continue
+      const value = valueFor(animal, openQuickFilter, ids)
+      counts.set(value, (counts.get(value) ?? 0) + 1)
+      counts.set('', (counts.get('') ?? 0) + 1)
+    }
     return counts
-  }, {})
-  const speciesOptions = Object.keys(speciesCounts)
-    .sort()
-    .map((value) => ({
-      value,
-      label: `${animals_types_labels[value as AnimalType] || value} (${speciesCounts[value]})`,
-    }))
-  const allSpeciesLabel = `Todos (${speciesAnimals.length})`
+  }, [candidates, areas, filters, openQuickFilter, showFilters])
+  const toggle = (key: FilterKey, value: string) =>
+    setFilters((prev) => {
+      const selected = prev[key]
+      return {
+        ...prev,
+        [key]: !value
+          ? []
+          : selected.includes(value)
+            ? selected.filter((item) => item !== value)
+            : [...selected, value],
+      }
+    })
   const speciesSummaryIndicator =
-    !filters.type &&
+    !filters.type.length &&
     typeof tabsTotal === 'number' &&
     (tabsTotal === filteredCount ? (
       <svg
@@ -295,112 +268,95 @@ export const AnimalsFilters = ({
       filters={
         showFilters && (
           <div className="animal-filter-options px-4 py-2 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">
-            <div ref={quickFiltersRef} className="flex items-center gap-1.5 flex-wrap">
-              <QuickFilterMenu
-                label="Estado"
-                selectedLabel={
-                  filters.status !== 'activo' ? animal_status_labels[filters.status] : ''
-                }
-                value={filters.status === 'activo' ? '' : filters.status}
-                allLabel="Activo"
-                options={Object.entries(animal_status_labels)
-                  .filter(([value]) => value !== 'activo')
-                  .map(([value, label]) => ({ value, label }))}
-                open={openQuickFilter === 'status'}
-                onToggle={() =>
-                  setOpenQuickFilter((current) => (current === 'status' ? null : 'status'))
-                }
-                onChange={(value) => {
-                  setFilters((prev) => ({ ...prev, status: (value || 'activo') as AnimalStatus }))
-                  setOpenQuickFilter(null)
-                }}
-              />
-              <QuickFilterMenu
-                label="Especie"
-                selectedLabel={
-                  <span className="inline-flex items-center gap-1">
-                    {filters.type
-                      ? `${formatStatLabel(filters.type)} (${speciesCounts[filters.type] ?? 0})`
-                      : allSpeciesLabel}
-                    {speciesSummaryIndicator}
-                  </span>
-                }
-                value={filters.type}
-                allLabel={allSpeciesLabel}
-                options={speciesOptions}
-                open={openQuickFilter === 'type'}
-                onToggle={() =>
-                  setOpenQuickFilter((current) => (current === 'type' ? null : 'type'))
-                }
-                onChange={(value) => {
-                  setFilters((prev) => ({ ...prev, type: value as AnimalType | '' }))
-                  setOpenQuickFilter(null)
-                }}
-              />
-              <QuickFilterMenu
-                label="Género"
-                selectedLabel={filters.gender ? formatStatLabel(filters.gender) : ''}
-                value={filters.gender}
-                allLabel="Todos"
-                options={Object.entries(animals_genders_labels).map(([value, label]) => ({
-                  value,
-                  label,
-                }))}
-                open={openQuickFilter === 'gender'}
-                onToggle={() =>
-                  setOpenQuickFilter((current) => (current === 'gender' ? null : 'gender'))
-                }
-                onChange={(value) => {
-                  setFilters((prev) => ({ ...prev, gender: value as AnimalGender | '' }))
-                  setOpenQuickFilter(null)
-                }}
-              />
-              <QuickFilterMenu
-                label="Etapa"
-                selectedLabel={filters.stage ? formatStatLabel(filters.stage) : ''}
-                value={filters.stage}
-                allLabel="Todas"
-                options={Object.entries(animals_stages_labels).map(([value, label]) => ({
-                  value,
-                  label,
-                }))}
-                open={openQuickFilter === 'stage'}
-                onToggle={() =>
-                  setOpenQuickFilter((current) => (current === 'stage' ? null : 'stage'))
-                }
-                onChange={(value) => {
-                  setFilters((prev) => ({ ...prev, stage: value as AnimalStage | '' }))
-                  setOpenQuickFilter(null)
-                }}
-              />
-              <QuickFilterMenu
-                label="Reproducción"
-                selectedLabel={
-                  filters.breedingStatus ? formatStatLabel(filters.breedingStatus) : ''
-                }
-                value={filters.breedingStatus}
-                allLabel="Todos"
-                options={[
-                  { value: 'libre', label: 'Libre' },
-                  ...Object.entries(breeding_animal_status_labels).map(([value, label]) => ({
-                    value,
-                    label,
-                  })),
-                ]}
-                open={openQuickFilter === 'breedingStatus'}
-                onToggle={() =>
-                  setOpenQuickFilter((current) =>
-                    current === 'breedingStatus' ? null : 'breedingStatus',
-                  )
-                }
-                onChange={(value) => {
-                  setFilters((prev) => ({
-                    ...prev,
-                    breedingStatus: value as AnimalFilters['breedingStatus'],
-                  }))
-                  setOpenQuickFilter(null)
-                }}
-              />
+            <div
+              ref={quickFiltersRef}
+              className="flex min-w-0 w-full items-center gap-1.5 flex-wrap"
+            >
+              {keys.map((key) => {
+                const selected = filters[key]
+                const open = openQuickFilter === key
+                const active = key === 'status' ? !defaultStatus(filters) : selected.length > 0
+                const allLabel = key === 'stage' || key === 'area' ? 'Todas' : 'Todos'
+                return (
+                  <div
+                    key={key}
+                    className="animal-filter-group relative min-w-0 max-w-full"
+                    onKeyDown={(event) => {
+                      if (open && event.key === 'Escape') {
+                        setOpenQuickFilter(null)
+                        event.currentTarget.querySelector('button')?.focus()
+                      }
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={open}
+                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium aria-expanded:ring-2 aria-expanded:ring-green-700 aria-expanded:ring-offset-1 ${active ? 'border-green-700 bg-green-700 text-white' : 'border-slate-200 bg-slate-50 text-slate-700'}`}
+                      onClick={() => setOpenQuickFilter(open ? null : key)}
+                    >
+                      {labels[key]}
+                      {active && (
+                        <span className="rounded-full bg-white/20 px-1.5 tabular-nums">
+                          {selected.length || 'Todos'}
+                        </span>
+                      )}
+                      {key === 'type' && !active && (
+                        <>
+                          {(tabsTotal === undefined || tabsTotal === filteredCount) && (
+                            <span className="tabular-nums">{filteredCount}</span>
+                          )}
+                          {speciesSummaryIndicator}
+                        </>
+                      )}
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className={`size-3.5 ${open ? 'rotate-180' : ''}`}
+                        stroke="currentColor"
+                        fill="none"
+                        strokeWidth="1.6"
+                      >
+                        <path d="m3 6 5 5 5-5" />
+                      </svg>
+                    </button>
+                    {open && (
+                      <div
+                        role="menu"
+                        aria-label={`Filtrar por ${labels[key].toLowerCase()}`}
+                        className={`absolute ${key === 'area' || key === 'breedingStatus' ? 'right-0' : 'left-0'} top-full z-30 mt-1 w-56 max-w-full min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg sm:max-w-none sm:min-w-52 sm:max-h-80`}
+                      >
+                        {[['', allLabel], ...menuOptions[key]].map(([value, label]) => {
+                          const checked = value ? selected.includes(value) : selected.length === 0
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              role="menuitemcheckbox"
+                              aria-checked={checked}
+                              onClick={() => toggle(key, value)}
+                              className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-600 ${checked ? 'bg-green-50 font-medium text-green-900' : 'text-slate-700'}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-4 shrink-0 text-center text-green-700"
+                              >
+                                {checked ? '✓' : ''}
+                              </span>
+                              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                {label}
+                              </span>
+                              <span className="text-xs tabular-nums text-slate-500">
+                                {counts.get(value) ?? 0}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
               {crossTabDuplicatesCount > 0 && (
                 <button
                   type="button"
@@ -432,17 +388,11 @@ export const AnimalsFilters = ({
       {/* Botón limpiar filtros */}
       {(activeFilterCount > 0 || filters.search) && (
         <button
-          onClick={() =>
-            setFilters({
-              status: 'activo',
-              type: '',
-              breed: '',
-              stage: '',
-              gender: '',
-              breedingStatus: '',
-              search: '',
-            })
-          }
+          type="button"
+          onClick={() => {
+            setFilters(initialAnimalFilters)
+            setOpenQuickFilter(null)
+          }}
           className="relative p-2 rounded-lg border border-red-300 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer text-white "
           title="Borrar filtros"
         >

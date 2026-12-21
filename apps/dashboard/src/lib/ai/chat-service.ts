@@ -35,6 +35,39 @@ function modelContext(bundle: AiKnowledgeBundle, timeZone: string) {
   return { ...bundle, index: { ...bundle.index, localDate: dateInTimeZone(new Date(), timeZone) } }
 }
 
+function pendingBirthAnswer(message: string, bundle: AiKnowledgeBundle) {
+  const query = message
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[¿?!.]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+  if (
+    !/^cuantos partos (?:pendientes|vencidos|atrasados)(?: hay| tenemos| tengo)?(?: de registrar| por registrar)?$|^cuantos partos (?:hay|tenemos|tengo) (?:pendientes|vencidos|atrasados|por registrar)$/.test(
+      query,
+    )
+  )
+    return
+  const doc = bundle.documents[topicPath.births]
+  const counts = (
+    doc?.data as {
+      partosEnRecordatorios?: { vencidos: number; hoy: number; proximosSieteDias: number }
+    } | null
+  )?.partosEnRecordatorios
+  if (!doc?.available || !doc.loaded || !counts)
+    return 'No pude consultar los partos pendientes de esta granja.'
+  const { vencidos, hoy, proximosSieteDias } = counts
+  const overdue =
+    vencidos === 1
+      ? 'Hay 1 parto vencido pendiente de registro.'
+      : vencidos === 0
+        ? 'No hay partos vencidos pendientes de registro.'
+        : `Hay ${vencidos} partos vencidos pendientes de registro.`
+  if (/vencidos|atrasados/.test(query)) return overdue
+  return `${overdue} Para hoy se ${hoy === 1 ? 'prevé' : 'prevén'} ${hoy} y para los próximos 7 días, ${proximosSieteDias}.`
+}
+
 /** One user query may fetch a few scoped pages; none of these paths can execute a write. */
 export async function runOperationalChat(params: {
   beforeSend?: () => Promise<void>
@@ -106,6 +139,17 @@ export async function runOperationalChat(params: {
     operations: availableOperationCatalog(params.permissions, params.access.financial),
   }
   let bundle = await buildAiKnowledge(params.farmId, relevanceMessage, params.access, options)
+  const birthAnswer = pendingBirthAnswer(params.message, bundle)
+  if (birthAnswer)
+    return {
+      parsed: { kind: 'message' as const, message: birthAnswer },
+      provider: 'local' as const,
+      model: 'pending-births',
+      usage: { total_tokens: 0, cost: 0 },
+      proposal: undefined,
+      proposals: undefined,
+      knowledge: { generatedAt: bundle.generatedAt, timeZone: params.timeZone },
+    }
   const loaded: Record<string, unknown> = {}
   const seen = new Set<string>()
   let usedTokens = 0

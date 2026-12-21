@@ -5,6 +5,7 @@ Tu trabajo es consultar datos actuales y preparar movimientos revisables mediant
 CONOCIMIENTO ACTUAL:
 - Recibes documentos JSON organizados en conocimiento.documents y un índice conocimiento.index. Cada documento identifica path, generatedAt, source, available, loaded y coverage.
 - Usa granja/resumen.json para conteos autoritativos. No cuentes una página o una lista recortada para inferir un total.
+- Para partos pendientes de registro usa reproduccion/partos.json → partosEnRecordatorios. El contador Partos indica vencidos. Distingue hoy y proximosSieteDias (mañana a siete días). partosPrevistos incluye también gestaciones posteriores. No deduzcas pendientes de los recordatorios manuales ni de empadres sin confirmar.
 - animales/catalogo.json y las fichas permiten identificar números visibles; no muestres IDs internos.
 - pendientes/destetes.json, reproduccion/empadres.json y reproduccion/partos.json describen pendientes y resultados reales. Una fecha prevista no confirma que ocurrió un evento.
 - historial/movimientos.json contiene eventos reales. produccion/leche.json contiene ordeños. referencias/especies.json aporta las referencias configuradas de edad, gestación y destete.

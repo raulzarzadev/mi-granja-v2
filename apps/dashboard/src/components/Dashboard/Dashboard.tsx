@@ -16,7 +16,7 @@ import RecordsTab from '../RecordsTab'
 import RemindersTab from '../RemindersTab'
 import { AnimalSelectionProvider } from './AnimalSelectionContext'
 import AnimalsSection from './Animals/AnimalsSection'
-import { initialAnimalFilters, useAnimalFilters } from './Animals/animals-filters'
+import { initialAnimalFilters, useAnimalFilterState } from './Animals/animals-filters'
 import QuickCreateButton, { SidebarAssistantShortcut } from './QuickCreateButton'
 
 /**
@@ -28,8 +28,12 @@ const Dashboard: React.FC = () => {
   const { user } = useSelector((state: RootState) => state.auth)
   const { farms, currentFarm } = useFarmCRUD()
 
-  const { filters, setFilters } = useAnimalFilters()
+  const { filters, setFilters } = useAnimalFilterState()
   const [breedingFilters, setBreedingFilters] = useState(initialAnimalFilters)
+  React.useEffect(() => {
+    setFilters((prev) => (prev.area.length ? { ...prev, area: [] } : prev))
+    setBreedingFilters((prev) => (prev.area.length ? { ...prev, area: [] } : prev))
+  }, [currentFarm?.id, setFilters])
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [welcomeFarmName, setWelcomeFarmName] = useState<string | null>(null)
 
@@ -43,8 +47,8 @@ const Dashboard: React.FC = () => {
     {
       label: '🛎️ Recordatorios',
       sidebarItems: {
-        labels: ['📋 Todos', '🤰 Partos', '🍼 Destetes', '⏰ Recordatorios'],
-        slugs: ['todos', 'partos', 'destetes', 'recordatorios'],
+        labels: ['📋 Todos', '🤰 Partos', '🍼 Destetes'],
+        slugs: ['todos', 'partos', 'destetes'],
         paramKey: 'reminders-section',
       },
       compactOnMobile: true,

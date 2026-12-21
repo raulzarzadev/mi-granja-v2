@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import AnimalTag from '@/components/AnimalTag'
 import { useAppFeedback } from '@/components/AppFeedbackProvider'
@@ -23,7 +23,6 @@ import { useBreedingCRUD } from '@/hooks/useBreedingCRUD'
 import { useRecordMovements } from '@/hooks/useRecordMovements'
 import { animalMatchesSearch, normalizeAnimalSearch, valuesMatchSearch } from '@/lib/animal-search'
 import {
-  computeAnimalStage,
   findAnimalByRef,
   getWeaningDueDate,
   getWeaningStatus,
@@ -38,7 +37,13 @@ import { BreedingRecord } from '@/types/breedings'
 import { BreedingActionHandlers } from '@/types/components/breeding'
 import ModalBulkHealthAction from '../../ModalBulkHealthAction'
 import ModalSaleForm from '../../ModalSaleForm'
-import { AnimalFilters, AnimalsFilters, useAnimalFilters } from './animals-filters'
+import {
+  AnimalFilters,
+  AnimalsFilters,
+  defaultStatus,
+  matchesAnimalFilters,
+  useAnimalFilters,
+} from './animals-filters'
 import { buildAllAnimalColumns, buildAnimalColumns } from './columns/animalColumns'
 import { buildDestetesColumns, type UnweanedRow } from './columns/destetesColumns'
 import { buildNoursingColumns } from './columns/noursingMothersColumns'
@@ -85,13 +90,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
   const { confirmAction, notify } = useAppFeedback()
   const router = useRouter()
   const currentFarm = useSelector((state: RootState) => state.farm.currentFarm)
-  const {
-    animals,
-    isLoading: isLoadingAnimals,
-    update,
-    remove,
-    queryAnimalsByStatus,
-  } = useAnimalCRUD()
+  const { animals, isLoading: isLoadingAnimals, update, remove } = useAnimalCRUD()
   const { breedingRecords, updateBreedingRecord, deleteBreedingRecord, getBirthsWindow } =
     useBreedingCRUD()
   const { wean: recordWean, birth: recordBirth, unconfirmPregnancy } = useRecordMovements(animals)
@@ -100,13 +99,11 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
     filteredAnimals,
     inactiveStatsAnimals,
     animals: allAnimals,
-    statusAnimals,
-    formatStatLabel,
+    areas,
+    areaIds,
+    candidates,
     activeFilterCount,
-    availableTypes,
-    availableStages,
-    availableGenders,
-  } = useAnimalFilters({ filters, setFilters })
+  } = useAnimalFilters(filters, currentFarm?.areas)
 
   // Change-stage modal (individual + bulk)
   const [changeStageAnimals, setChangeStageAnimals] = useState<Animal[] | null>(null)
@@ -217,14 +214,19 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
   const matchesEtapasFilters = useCallback(
     (animal: Animal | undefined, { skipSearch = false }: { skipSearch?: boolean } = {}) => {
       if (!animal) return false
-      if (filters.type && animal.type !== filters.type) return false
-      if (filters.breed && animal.breed !== filters.breed) return false
-      if (filters.gender && animal.gender !== filters.gender) return false
-      if (filters.stage && computeAnimalStage(animal) !== filters.stage) return false
+      if (
+        !matchesAnimalFilters(
+          animal,
+          filters,
+          areaIds,
+          defaultStatus(filters) ? 'status' : undefined,
+        )
+      )
+        return false
       if (!skipSearch && !animalMatchesSearch(animal, filters.search)) return false
       return true
     },
-    [filters],
+    [filters, areaIds],
   )
 
   // --- Animales activos ---
@@ -233,35 +235,19 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
     [animals],
   )
 
-  // --- Animales perdidos ---
-  // Merge del store (farmId) + query directa (cubre animales sin farmId guardados por farmerId)
-  const [_, setExtraPerdidos] = useState<Animal[]>([])
-  useEffect(() => {
-    queryAnimalsByStatus('perdido').then((list) => {
-      setExtraPerdidos(list)
-    })
-  }, [queryAnimalsByStatus])
-
-  // --- Empadres filtrados por tipo/raza/género/búsqueda ---
+  // Los filtros combinados deben coincidir en el mismo participante.
   const filteredBreedingRecords = useMemo(() => {
-    const hasFilters = filters.type || filters.breed || filters.gender
     const hasSearch = Boolean(normalizeAnimalSearch(filters.search))
-    if (!hasFilters && !hasSearch) return breedingRecords
+    if (!activeFilterCount && !hasSearch) return breedingRecords
+    const byId = new Map(animals.map((animal) => [animal.id, animal]))
     return breedingRecords.filter((r) => {
-      const male = animals.find((a) => a.id === r.maleId)
-      const females = r.femaleBreedingInfo.map((f) => animals.find((a) => a.id === f.femaleId))
-      const involved = [male, ...females]
-      if (hasFilters && !involved.some((a) => matchesEtapasFilters(a))) return false
-      if (hasSearch) {
-        const idMatch = valuesMatchSearch([r.breedingId, r.id], filters.search)
-        const animalMatch = involved.some((animal) =>
-          animal ? animalMatchesSearch(animal, filters.search) : false,
-        )
-        if (!idMatch && !animalMatch) return false
-      }
-      return true
+      const idMatch = hasSearch && valuesMatchSearch([r.breedingId, r.id], filters.search)
+      if (idMatch && !activeFilterCount) return true
+      return [r.maleId, ...r.femaleBreedingInfo.map((f) => f.femaleId)].some((id) =>
+        matchesEtapasFilters(byId.get(id), { skipSearch: idMatch }),
+      )
     })
-  }, [breedingRecords, animals, filters])
+  }, [breedingRecords, animals, filters.search, activeFilterCount, matchesEtapasFilters])
 
   // --- Empadres ordenados ---
   const orderedBreedings = useMemo(() => {
@@ -294,7 +280,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
   })
   const rawBirthsWindow = getBirthsWindow(14)
   const birthsWindow = useMemo(() => {
-    if (!filters.type && !filters.breed && !filters.gender) return rawBirthsWindow
+    if (!activeFilterCount) return rawBirthsWindow
     const filterEntry = (e: (typeof rawBirthsWindow.pastDue)[number]) => {
       const animal = animals.find((a) => a.id === e.info.femaleId)
       return matchesEtapasFilters(animal, { skipSearch: true })
@@ -304,7 +290,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       upcoming: rawBirthsWindow.upcoming.filter(filterEntry),
       days: rawBirthsWindow.days,
     }
-  }, [rawBirthsWindow, animals, filters])
+  }, [rawBirthsWindow, animals, activeFilterCount, matchesEtapasFilters])
   const _birthsSummary = useMemo(
     () => ({
       pastDueCount: birthsWindow.pastDue.length,
@@ -350,7 +336,7 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
       }
     }
     return result
-  }, [breedingRecords, animals, filters])
+  }, [breedingRecords, animals, filters.search, matchesEtapasFilters])
 
   const destetesColumns = useMemo(() => buildDestetesColumns(animals), [animals])
 
@@ -538,7 +524,14 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
         return false
       })
     return [...fromBreeding, ...allStandalone]
-  }, [unweanedOffspring, activeAnimals, breedingRecords, animals, filters])
+  }, [
+    unweanedOffspring,
+    activeAnimals,
+    breedingRecords,
+    animals,
+    filters.search,
+    matchesEtapasFilters,
+  ])
 
   // Cross-tab duplicates: animales contados en 2+ tabs de Etapas
   const crossTabDuplicates = useMemo(() => {
@@ -813,17 +806,14 @@ const AnimalsSection: React.FC<AnimalsSectionProps> = ({
   return (
     <>
       <AnimalsFilters
-        speciesAnimals={filters.status === 'activo' ? animals : statusAnimals}
+        candidates={candidates}
+        areas={areas}
         filters={filters}
         setFilters={setFilters}
         filteredCount={filteredAnimals.length}
         activeFilterCount={activeFilterCount}
-        availableTypes={availableTypes}
-        availableStages={availableStages}
-        availableGenders={availableGenders}
         crossTabDuplicatesCount={crossTabDuplicates.length}
         onShowDuplicates={() => setShowCrossTabDups(true)}
-        formatStatLabel={formatStatLabel}
         tabsTotal={tabsTotal}
       />
       {section === 'breedings' ? (

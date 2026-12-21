@@ -7,6 +7,7 @@ import {
 } from '@/lib/animal-utils'
 import { calculateExpectedBirthDate } from '@/lib/animalBreedingConfig'
 import { getAdminFirestore } from '@/lib/firebase-admin'
+import { pregnancyOrigin } from '@/lib/pregnancy-origin'
 import { Animal, type AnimalStageKey, isActivePregnancy, isMilkRecord } from '@/types/animals'
 import { BreedingRecord, type FemaleBreedingInfo } from '@/types/breedings'
 import { selectRelevance } from './context-relevance'
@@ -308,19 +309,7 @@ export async function buildAiContext(
   if (access.breeding)
     for (const female of activeAnimals.filter(isActivePregnancy)) {
       const pregnancyDate = dateKey(female.pregnantAt)
-      const origin = farmBreedingRecords.find(
-        (record) =>
-          record.id === female.pregnantBreedingRecordId ||
-          record.femaleBreedingInfo.some(
-            (info) =>
-              info.femaleId === female.id &&
-              !info.actualBirthDate &&
-              dateKey(info.pregnancyConfirmedDate) === pregnancyDate,
-          ),
-      )
-      const info = origin?.femaleBreedingInfo.find(
-        (info) => info.femaleId === female.id && !info.actualBirthDate,
-      )
+      const { record: origin, info } = pregnancyOrigin(female, farmBreedingRecords)
       const [year, month, day] = (pregnancyDate || '').split('-').map(Number)
       const calculated = pregnancyDate
         ? calculateExpectedBirthDate(new Date(year, month - 1, day, 12), female.type)
@@ -536,6 +525,11 @@ export async function buildAiContext(
   const upcomingBirths = sortedExpectedBirths.filter(
     (birth) => birth.diasRestantes !== null && birth.diasRestantes >= 0 && birth.diasRestantes <= 7,
   )
+  const partosEnRecordatorios = {
+    vencidos: overdueBirths.length,
+    hoy: upcomingBirths.filter((birth) => birth.diasRestantes === 0).length,
+    proximosSieteDias: upcomingBirths.filter((birth) => birth.diasRestantes !== 0).length,
+  }
   const overdueWeaning = pendingWeaningRows.filter(
     (row) => row.diasRestantes !== null && row.diasRestantes < 0,
   )
@@ -638,6 +632,7 @@ export async function buildAiContext(
                 .filter((record) => (record.status || 'active') !== 'finished')
                 .flatMap((record) => record.femaleBreedingInfo.map((info) => info.femaleId)),
             ).size,
+            partosEnRecordatorios,
             embarazosPendientesParto: expectedBirths.length,
             hembrasPendientesConfirmarEmbarazo: pregnancyPendingFemales,
             madresLactantes: nursingMothers.length,
@@ -844,6 +839,7 @@ export async function buildAiContext(
       },
       registrarParto: {
         botonVisibleEn: 'Animales > Etapas > Gestantes',
+        partosEnRecordatorios,
         partosPrevistos: expectedBirths.length,
         proximosPartos: birthPage,
         siNoHayPartos:

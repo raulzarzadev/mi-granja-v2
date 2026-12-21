@@ -9,7 +9,6 @@ import { CalendarBell } from '@/components/Icon/farm-icons'
 import { REMINDER_TYPE_ICONS, ReminderDetailModal } from '@/components/ReminderRow'
 import type { FarmPendingTask } from '@/hooks/useFarmPendingTasks'
 import { useNotificationsCount } from '@/hooks/useNotificationsCount'
-import { useReminders } from '@/hooks/useReminders'
 import type { Reminder } from '@/types'
 
 const FARM_TASK_LABELS: Record<FarmPendingTask['kind'], { emoji: string; label: string }> = {
@@ -41,8 +40,7 @@ const formatDueDate = (d: Date | string): string => {
  * los primeros 8; cada uno abre su detalle en un modal.
  */
 const NotificationsBell: React.FC = () => {
-  const { reminders, getOverdueReminders, getTodayReminders } = useReminders()
-  const { count, overdueTasks } = useNotificationsCount()
+  const { count, overdueTasks, dueReminders, reminders } = useNotificationsCount()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement | null>(null)
   const [panelStyle, setPanelStyle] = useState<React.CSSProperties | null>(null)
@@ -105,7 +103,7 @@ const NotificationsBell: React.FC = () => {
       date: task.dueDate,
       task,
     })),
-    ...[...getOverdueReminders(), ...getTodayReminders()].map((reminder) => ({
+    ...dueReminders.map((reminder) => ({
       kind: 'reminder' as const,
       id: reminder.id,
       date: new Date(reminder.dueDate),

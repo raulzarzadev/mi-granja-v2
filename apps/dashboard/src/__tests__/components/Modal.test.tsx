@@ -1,9 +1,40 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import AnimalFormActions from '@/components/AnimalFormActions'
 import { Modal } from '@/components/Modal'
 
 describe('Modal', () => {
+  it('mantiene la hoja fuera de pantalla al terminar los 150 ms del cierre', () => {
+    const media = window.matchMedia
+    const animate = HTMLElement.prototype.animate
+    const exit = { cancel: jest.fn(), onfinish: null as null | (() => void) }
+    const animations = jest.fn().mockReturnValueOnce({ cancel: jest.fn() }).mockReturnValue(exit)
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true })
+    HTMLElement.prototype.animate = animations
+    try {
+      function Sheet() {
+        const [open, setOpen] = useState(true)
+        return (
+          <Modal isOpen={open} onClose={() => setOpen(false)} title="Hoja">
+            Contenido
+          </Modal>
+        )
+      }
+      render(<Sheet />)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(animations).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({ duration: 150, fill: 'forwards' }),
+      )
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      act(() => exit.onfinish?.())
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      window.matchMedia = media
+      HTMLElement.prototype.animate = animate
+    }
+  })
+
   it('uses a body portal so nested dialogs are not clipped by their parent', () => {
     render(
       <div data-testid="transformed-parent" style={{ transform: 'scale(.95)', overflow: 'hidden' }}>

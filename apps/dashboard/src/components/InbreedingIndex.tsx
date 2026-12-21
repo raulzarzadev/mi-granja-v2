@@ -43,7 +43,7 @@ export function InbreedingIndex({ estimate, compact = false, ...pedigree }: Inbr
   })
 
   return (
-    <span className="group relative inline-flex shrink-0" onClick={(e) => e.stopPropagation()}>
+    <span className="relative inline-flex shrink-0" onClick={(e) => e.stopPropagation()}>
       <button
         type="button"
         ref={trigger}
@@ -52,7 +52,7 @@ export function InbreedingIndex({ estimate, compact = false, ...pedigree }: Inbr
         onClick={() => setOpen(true)}
         aria-describedby={tooltipId}
         aria-label={`Ver parentesco. Índice de consanguinidad ${estimate.index} de 10; coeficiente estimado ${percentage} por ciento`}
-        className={`relative inline-flex items-center justify-center gap-1 rounded-full border text-xs font-semibold cursor-pointer hover:shadow-sm transition-colors before:absolute focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 ${
+        className={`peer relative inline-flex items-center justify-center gap-1 rounded-full border text-xs font-semibold cursor-pointer hover:shadow-sm transition-colors before:absolute focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 ${
           compact
             ? 'h-8 min-w-9 px-1.5 before:-inset-x-1 before:-inset-y-1.5'
             : 'min-h-11 min-w-11 px-2 before:inset-0'
@@ -67,7 +67,7 @@ export function InbreedingIndex({ estimate, compact = false, ...pedigree }: Inbr
       <span
         id={tooltipId}
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-max -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-900 px-2.5 py-1.5 text-xs font-normal text-white shadow-lg group-hover:block group-focus-within:block"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-max -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-900 px-2.5 py-1.5 text-xs font-normal text-white shadow-lg peer-hover:block peer-focus-visible:block"
       >
         Ver parentesco · {estimate.index}/10
       </span>
@@ -76,7 +76,7 @@ export function InbreedingIndex({ estimate, compact = false, ...pedigree }: Inbr
           {...pedigree}
           onClose={() => {
             setOpen(false)
-            trigger.current?.focus()
+            trigger.current?.focus({ preventScroll: true })
           }}
         />
       )}
@@ -162,12 +162,11 @@ function PedigreeDetails({
       size="lg"
       title="Consanguinidad"
       onClose={onClose}
-      showCloseButton={false}
       footer={
         <button
           type="button"
           onClick={onClose}
-          className="min-h-11 w-full cursor-pointer rounded-xl bg-green-700 font-medium text-white hover:bg-green-800 focus-visible:ring-2 focus-visible:ring-green-600"
+          className="min-h-11 w-full cursor-pointer rounded-full bg-green-700 font-semibold text-white hover:bg-green-800 focus-visible:ring-2 focus-visible:ring-green-600"
         >
           Cerrar
         </button>
@@ -363,7 +362,7 @@ function CrossChip({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 cursor-pointer items-center rounded-full hover:shadow-sm focus-visible:ring-2 focus-visible:ring-green-700"
+        className="inline-flex min-h-11 cursor-pointer items-center bg-transparent focus-visible:outline-none [&:focus-visible>span:last-child]:ring-2 [&:focus-visible>span:last-child]:ring-green-700 [&:hover>span:last-child]:brightness-95"
       >
         <span className="sr-only">
           Ver parentesco entre {male.animalNumber} y {female.animalNumber}.{' '}

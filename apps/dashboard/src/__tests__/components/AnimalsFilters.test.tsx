@@ -3,77 +3,82 @@ import { useState } from 'react'
 import {
   AnimalsFilters,
   initialAnimalFilters,
+  useAnimalFilters,
 } from '@/components/Dashboard/Animals/animals-filters'
 import type { Animal } from '@/types/animals'
+import type { FarmArea } from '@/types/farm'
 
 jest.mock('@/components/ModalAnimalForm', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ModalNewRecord', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/hooks/useAnimalCRUD', () => ({ useAnimalCRUD: jest.fn() }))
-
-it('muestra especies con cuentas y permite seleccionar y volver a Todos', () => {
-  function Example() {
-    const [filters, setFilters] = useState(initialAnimalFilters)
-    return (
+const mockAnimals = [
+  { id: '1', type: 'oveja', gender: 'hembra', currentAreaId: 'n' },
+  { id: '2', type: 'oveja', gender: 'macho', currentAreaId: 's' },
+  { id: '3', type: 'cabra', gender: 'hembra', currentAreaId: 's' },
+  { id: '4', type: 'cabra', gender: 'hembra' },
+  { id: '5', type: 'oveja', gender: 'hembra', status: 'vendido', currentAreaId: 'n' },
+] as Animal[]
+const areas = [
+  { name: 'Norte', id: 'n', isActive: true },
+  { name: 'Sur', id: 's', isActive: true },
+  { name: 'Anterior', id: 'x', isActive: false },
+] as FarmArea[]
+jest.mock('@/hooks/useAnimalCRUD', () => ({ useAnimalCRUD: () => ({ animals: mockAnimals }) }))
+function Example() {
+  const [filters, setFilters] = useState(initialAnimalFilters)
+  const data = useAnimalFilters(filters, areas)
+  return (
+    <>
       <AnimalsFilters
+        {...data}
         filters={filters}
         setFilters={setFilters}
-        speciesAnimals={[{ type: 'oveja' }, { type: 'oveja' }, { type: 'cabra' }] as Animal[]}
-        filteredCount={3}
-        activeFilterCount={0}
-        availableTypes={['oveja', 'cabra']}
-        availableBreeds={[]}
-        availableStages={[]}
-        availableGenders={[]}
+        filteredCount={data.filteredAnimals.length}
         crossTabDuplicatesCount={0}
         onShowDuplicates={() => {}}
-        formatStatLabel={(key) => key}
-        tabsTotal={3}
+        tabsTotal={4}
       />
-    )
-  }
-  render(<Example />)
-  expect(
-    screen.queryByRole('button', { name: 'Todos (3) Todos los animales visibles' }),
-  ).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
-  const trigger = screen.getByRole('button', { name: 'Todos (3) Todos los animales visibles' })
-  expect(
-    trigger.compareDocumentPosition(screen.getByRole('button', { name: 'Género' })) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-  fireEvent.click(trigger)
-  expect(screen.getByRole('menuitemradio', { name: /Todos \(3\)/ })).toHaveAttribute(
-    'aria-checked',
-    'true',
+      <output>{data.filteredAnimals.map((a) => a.id).join(',')}</output>
+    </>
   )
-  fireEvent.click(screen.getByRole('menuitemradio', { name: /oveja.*\(2\)/i }))
-  fireEvent.click(screen.getByRole('button', { name: 'oveja (2)' }))
-  expect(screen.getByRole('menuitemradio', { name: /cabra.*\(1\)/i })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('menuitemradio', { name: /Todos \(3\)/ }))
-  expect(
-    screen.getByRole('button', { name: 'Todos (3) Todos los animales visibles' }),
-  ).toBeInTheDocument()
+}
+const button = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const option = (name: RegExp) => screen.getByRole('menuitemcheckbox', { name })
+it('suma especies, mantiene el menú y permite volver a Todos', () => {
+  render(<Example />)
+  button(/^Filtros$/)
+  button(/^Especie/)
+  fireEvent.click(option(/Oveja 2/i))
+  expect(option(/Oveja 2/i)).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('status')).toHaveTextContent(/^1,2$/)
+  fireEvent.click(option(/Cabra 2/i))
+  expect(screen.getByRole('button', { name: /Especie 2/ })).toBeInTheDocument()
+  fireEvent.click(option(/Todos 4/))
+  expect(option(/Todos 4/)).toHaveAttribute('aria-checked', 'true')
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('menu')).toBeNull()
 })
-
+it('combina áreas con género y estado, cuenta por grupo y limpia', () => {
+  render(<Example />)
+  button(/^Filtros$/)
+  button(/^Género/)
+  expect(screen.getByRole('button', { name: 'Género', expanded: true })).toBeInTheDocument()
+  fireEvent.click(option(/Hembra 3/i))
+  button(/^Área/)
+  expect(screen.getByRole('button', { name: 'Área', expanded: true })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Género/, expanded: false })).toBeInTheDocument()
+  expect(screen.queryByText('Anterior')).toBeNull()
+  fireEvent.click(option(/Norte 1/))
+  fireEvent.click(option(/Sur 1/))
+  expect(screen.getByRole('status')).toHaveTextContent(/^1,3$/)
+  fireEvent.click(option(/Sin área asignada 1/))
+  expect(screen.getByRole('status')).toHaveTextContent(/^1,3,4$/)
+  button(/^Estado/)
+  fireEvent.click(option(/Vendido 1/))
+  expect(screen.getByRole('status')).toHaveTextContent(/^1,3,4,5$/)
+  fireEvent.click(screen.getByTitle('Borrar filtros'))
+  expect(screen.getByRole('status')).toHaveTextContent(/^1,2,3,4$/)
+})
 it('mantiene la búsqueda al cerrar el teclado con Buscar', () => {
-  function Example() {
-    const [filters, setFilters] = useState(initialAnimalFilters)
-    return (
-      <AnimalsFilters
-        filters={filters}
-        setFilters={setFilters}
-        speciesAnimals={[]}
-        filteredCount={0}
-        activeFilterCount={0}
-        availableTypes={[]}
-        availableStages={[]}
-        availableGenders={[]}
-        crossTabDuplicatesCount={0}
-        onShowDuplicates={() => {}}
-        formatStatLabel={(key) => key}
-      />
-    )
-  }
   render(<Example />)
   const input = screen.getByRole('searchbox', { name: /Buscar animal/ })
   expect(input).toHaveAttribute('autocomplete', 'off')
